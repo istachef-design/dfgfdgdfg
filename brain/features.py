@@ -184,7 +184,10 @@ def build_feature_matrix(
 
     abs_diff = pd.Series(np.abs(closes - prev_close))
     sum_abs_20 = np.maximum(abs_diff.rolling(20, min_periods=1).sum().to_numpy(), 1e-6)
-    close_shift_20 = s_close.shift(20).bfill().to_numpy()
+    close_shift_20 = s_close.shift(20).to_numpy(dtype=np.float64)
+    # The first 20 rows have no 20-bar history; seed from the first observed close.
+    # Back-filling here would copy a future close into earlier feature rows.
+    close_shift_20[:20] = closes[0]
     er_20 = np.clip(np.abs(closes - close_shift_20) / sum_abs_20, 0.0, 1.0)
 
     rs = np.where(avg_loss <= 1e-9, 100.0, avg_gain / np.maximum(avg_loss, 1e-12))
