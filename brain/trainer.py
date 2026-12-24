@@ -235,6 +235,23 @@ def _fit_setup_quality_model(
     return clf, feat_list
 
 
+def _market_regime_at(ind: dict[str, np.ndarray], idx: int) -> str:
+    """Classify a bar using only indicator values available at that bar."""
+    atr_ratio = float(ind["atr_ratio"][idx])
+    hurst = float(ind["hurst"][idx])
+    h1 = float(ind["h1_slope"][idx])
+    h4 = float(ind["h4_slope"][idx])
+    if atr_ratio >= 1.85:
+        return "high_volatility"
+    if hurst <= 0.46 and abs(h1) < 0.12 and abs(h4) < 0.12:
+        return "range"
+    if h1 > 0.04 and h4 > 0.015 and hurst >= 0.50:
+        return "trend_up"
+    if h1 < -0.04 and h4 < -0.015 and hurst >= 0.50:
+        return "trend_down"
+    return "mixed"
+
+
 def train_evolving_almazov(
     bars: list[dict[str, Any]],
     cfg: dict[str, Any],
@@ -372,15 +389,23 @@ def train_evolving_almazov(
     if quality_clf is not None and best_q_min > 0:
         X_all = np.array([s["features"] for s in all_setups], dtype=np.float32)
         q_probs_all = quality_clf.predict_proba(X_all)[:, 1]
-        oos_out = [o for o, m, qp in zip(managed_outcomes, oos_mask, q_probs_all) if m and qp >= best_q_min]
+        oos_indices = [i for i, (m, qp) in enumerate(zip(oos_mask, q_probs_all)) if m and qp >= best_q_min]
         train_out = [o for o, m, qp in zip(managed_outcomes, tr_mask, q_probs_all) if m and qp >= best_q_min]
     else:
         q_probs_all = None
-        oos_out = [o for o, m in zip(managed_outcomes, oos_mask) if m]
+        oos_indices = [i for i, m in enumerate(oos_mask) if m]
         train_out = [o for o, m in zip(managed_outcomes, tr_mask) if m]
 
+    oos_out = [managed_outcomes[i] for i in oos_indices]
     train_metrics = _compute_metrics(train_out)
     oos_metrics = _compute_metrics(oos_out)
+    regime_oos_metrics: dict[str, Any] = {}
+    for regime in ("trend_up", "trend_down", "range", "high_volatility", "mixed"):
+        regime_out = [
+            managed_outcomes[i] for i in oos_indices
+            if _market_regime_at(ind, int(all_setups[i]["barIdx"])) == regime
+        ]
+        regime_oos_metrics[regime] = _compute_metrics(regime_out)
 
     # Monthly rate
     span_sec = max(1, int(df["ts_sec"].iloc[-1]) - int(df["ts_sec"].iloc[val_end]))
@@ -468,6 +493,7 @@ def train_evolving_almazov(
         "trailPlan": trail_plan,
         "trainMetrics": train_metrics,
         "oosMetrics": oos_metrics,
+        "oosByMarketRegime": regime_oos_metrics,
         "wfFolds": wf_folds,
         "wfGreenFolds": wf_green,
         "wfTotalFolds": len(wf_folds),
