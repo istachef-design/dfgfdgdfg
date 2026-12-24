@@ -412,6 +412,14 @@ def train_evolving_almazov(
     test_months = max(0.1, span_sec / (30.4375 * 86400.0))
     oos_metrics["tradesPerMonth"] = round(oos_metrics["trades"] / test_months, 1)
     oos_metrics["netRPerMonth"] = round(oos_metrics["netR"] / test_months, 2)
+    oos_days = max(1, int(df.iloc[val_end:]["date_str"].nunique()))
+    oos_trade_days = len({
+        str(df["date_str"].iloc[int(all_setups[i]["barIdx"])])
+        for i in oos_indices
+    })
+    oos_metrics["oosTradingDays"] = oos_days
+    oos_metrics["daysWithTrades"] = oos_trade_days
+    oos_metrics["tradeDayCoveragePct"] = round(oos_trade_days / oos_days * 100.0, 1)
 
     _emit(
         76,
