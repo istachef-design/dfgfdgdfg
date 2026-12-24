@@ -200,6 +200,11 @@ _training_status: dict[str, Any] = {
 }
 _last_shadow_bar_ts: int = 0
 _equity_peak: float = 0.0
+_market_regime_state: dict[str, Any] = {
+    "code": "warming_up", "labelAr": "جارٍ تجميع بيانات السوق",
+    "confidence": 0.0, "atrRatio": 1.0, "hurst": 0.5,
+    "h1Slope": 0.0, "h4Slope": 0.0, "timeframe": "M5",
+}
 
 
 def _auto_backup(reason: str) -> dict[str, Any] | None:
@@ -426,7 +431,7 @@ def _current_capital_plan(setup: dict[str, Any] | None = None) -> dict[str, Any]
 
 def _refresh_live_patterns_from_recent() -> None:
     """Detect latest Almazov fractal geometry for both Champion and Shadow Challengers (for live chart drawing)."""
-    rows = db.fetch_recent_bars(280)
+    rows = db.fetch_recent_bars(1200)
     if len(rows) < 60:
         return
     df = pd.DataFrame(rows)
@@ -550,6 +555,7 @@ def _build_snapshot() -> dict[str, Any]:
             "shadowTrades": db.list_shadow_trades(limit=200),
             "candles": list(_live_candles),
             "patterns": dict(_live_patterns),
+            "marketRegime": dict(_market_regime_state),
             "events": db.list_events(250),
             "settings": _public_settings(),
             "capitalPlan": _current_capital_plan(_live_patterns.get("champion")),
@@ -715,6 +721,38 @@ def _finalize_shadow_trade(pos: dict[str, Any], exit_price: float, outcome: str,
                 source="brain",
                 send_webhook=True,
             )
+
+
+def _classify_market_regime(ind: dict[str, np.ndarray], timeframe: str = "M5") -> dict[str, Any]:
+    """Causal market-state label based only on the latest closed-bar indicators."""
+    if not len(ind.get("closes", [])):
+        return {"code": "warming_up", "labelAr": "بيانات غير كافية", "confidence": 0.0, "timeframe": timeframe}
+    i = len(ind["closes"]) - 1
+    atr_ratio = float(ind["atr_ratio"][i])
+    hurst = float(ind["hurst"][i])
+    h1 = float(ind["h1_slope"][i])
+    h4 = float(ind["h4_slope"][i])
+    if atr_ratio >= 1.85:
+        code, label = "high_volatility", "تقلب مرتفع — حذر"
+        confidence = min(0.99, 0.60 + (atr_ratio - 1.85) * 0.18)
+    elif hurst <= 0.46 and abs(h1) < 0.12 and abs(h4) < 0.12:
+        code, label = "range", "سوق عرضي"
+        confidence = min(0.95, 0.55 + (0.46 - hurst) * 1.5)
+    elif h1 > 0.04 and h4 > 0.015 and hurst >= 0.50:
+        code, label = "trend_up", "اتجاه صاعد"
+        confidence = min(0.95, 0.55 + min(h1, h4) * 1.2)
+    elif h1 < -0.04 and h4 < -0.015 and hurst >= 0.50:
+        code, label = "trend_down", "اتجاه هابط"
+        confidence = min(0.95, 0.55 + min(abs(h1), abs(h4)) * 1.2)
+    else:
+        code, label = "mixed", "سوق مختلط / انتقالي"
+        confidence = 0.50
+    return {
+        "code": code, "labelAr": label, "confidence": round(float(confidence), 2),
+        "atrRatio": round(atr_ratio, 3), "hurst": round(hurst, 3),
+        "h1Slope": round(h1, 3), "h4Slope": round(h4, 3),
+        "timeframe": timeframe, "barTs": int(ind["ts_sec"][i]),
+    }
 
 
 def _evaluate_bundle_on_recent(bundle: dict[str, Any], df: pd.DataFrame, ind: dict[str, np.ndarray], point_size: float) -> dict[str, Any] | None:
@@ -1331,17 +1369,24 @@ async def bridge_signal(request: Request) -> JSONResponse:
     news_st = _news_payload()
     account_mode = _safe_str(b.get("accountMode") or (_telemetry or {}).get("accountMode"), 10, "UNKNOWN").upper()
     execution_allowed, execution_gate_reason = _real_execution_gate(account_mode)
-    recent = db.fetch_recent_bars(320)
+    recent = db.fetch_recent_bars(1600)
     action = "HOLD"
     reason = "NO_PATTERN"
     sl_dist = 0.0
     tp_dist = 0.0
     atr14 = 0.0
     setup_obj = None
+    market_regime = dict(_market_regime_state)
+    requested_symbol = _safe_str(b.get("symbol") or (_telemetry or {}).get("symbol"), 24, "XAUUSD").upper()
+    requested_timeframe = _safe_str(b.get("timeframe") or (_telemetry or {}).get("timeframe"), 12, "M5").upper()
 
     if len(recent) >= 60:
         df = pd.DataFrame(recent)
-        ind = compute_indicators(df, tf_min=int(config.get("timeframe_minutes", 5)))
+        ind = compute_indicators(df, tf_min=5)
+        market_regime = _classify_market_regime(ind, "M5")
+        with _state_lock:
+            _market_regime_state.update(market_regime)
+        _broadcast_sse("market_regime", market_regime)
         atr14 = float(ind["atr"][-1])
         point_size = 0.01 if float(df["close"].median()) > 50 else 0.0001
         if latest_bar_ts <= 0:
@@ -1368,6 +1413,15 @@ async def bridge_signal(request: Request) -> JSONResponse:
     live_spread = int(_clamp(b.get("spreadPts", (_telemetry or {}).get("spreadPts", 0)), 0, 50_000, 0))
     daily_net_r = float((_telemetry or {}).get("dailyNetR") or 0.0)
     daily_loss_cap_r = float(config.get("max_daily_loss_r", 3.0))
+    if action in ("BUY", "SELL") and requested_symbol != "XAUUSD":
+        action = "HOLD"
+        reason = "SYMBOL_MISMATCH_XAUUSD_REQUIRED"
+    if action in ("BUY", "SELL") and requested_timeframe != "M5":
+        action = "HOLD"
+        reason = "TIMEFRAME_MISMATCH_M5_REQUIRED"
+    if action in ("BUY", "SELL") and market_regime.get("code") == "high_volatility":
+        action = "HOLD"
+        reason = "HIGH_VOLATILITY_REGIME_GUARD"
     if action in ("BUY", "SELL") and not bool(cap_plan.get("tradeAllowed", False)):
         action = "HOLD"
         reason = cap_plan.get("blockReasonAr") or "RISK_PLAN_BLOCKED"
@@ -1388,6 +1442,9 @@ async def bridge_signal(request: Request) -> JSONResponse:
             "executionGate": execution_gate_reason,
             "accountMode": account_mode,
             "reason": reason,
+            "symbol": requested_symbol,
+            "timeframe": requested_timeframe,
+            "marketRegime": market_regime,
             "slDist": round(sl_dist, 2),
             "tpDist": round(tp_dist, 2),
             "atr14": round(atr14, 2),
