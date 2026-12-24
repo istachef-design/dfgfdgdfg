@@ -116,6 +116,11 @@ def _load_config() -> dict[str, Any]:
                 cfg.update(loaded)
         except Exception:
             pass
+    # This deployment is intentionally an XAUUSD M5 system; persisted legacy
+    # settings must not silently switch the model or training clock to another TF.
+    cfg["symbol"] = "XAUUSD"
+    cfg["timeframe"] = "M5"
+    cfg["timeframe_minutes"] = 5
     return cfg
 
 
@@ -435,7 +440,7 @@ def _refresh_live_patterns_from_recent() -> None:
     if len(rows) < 60:
         return
     df = pd.DataFrame(rows)
-    tf_min = int(config.get("timeframe_minutes", 5))
+    tf_min = 5
     ind = compute_indicators(df, tf_min=tf_min)
     point_size = 0.01 if float(df["close"].median()) > 50 else 0.0001
     fb_sp = float(config.get("fallback_spread_pts", 20))
