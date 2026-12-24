@@ -547,6 +547,14 @@
       </div>
     </div>
 
+    <div class="card mb12">
+      <div class="card-head">
+        <span class="card-title">أداء النموذج خارج العينة حسب حالة السوق</span>
+        <span class="small muted">هذه النتائج لا تدخل في اختيار النموذج؛ تُستخدم لفهم نقاط القوة والضعف.</span>
+      </div>
+      <div id="regime-performance-wrap"><div class="empty">ستظهر النتائج بعد اكتمال تدريب يتضمن اختباراً خارج العينة.</div></div>
+    </div>
+
     <div class="card">
       <div class="card-head">
         <span class="card-title">سجل التطورات الذاتية مع الشرح والخطاطة (قبل ↔ بعد)</span>
@@ -1462,6 +1470,22 @@
     } else {
       $('features-wrap').innerHTML = '<div class="empty">ستظهر الأوزان بعد أول دورة تدريب.</div>';
     }
+
+    // Out-of-sample performance by market regime
+    const regimeStats = latest?.summary?.oosByMarketRegime || {};
+    const regimeNames = {
+      trend_up: 'اتجاه صاعد', trend_down: 'اتجاه هابط',
+      range: 'سوق عرضي', high_volatility: 'تقلب مرتفع', mixed: 'سوق مختلط'
+    };
+    const regimeRows = Object.entries(regimeNames).filter(([k]) => regimeStats[k]);
+    $('regime-performance-wrap').innerHTML = regimeRows.length
+      ? `<div class="tbl-wrap"><table><thead><tr><th>حالة السوق</th><th>الصفقات</th><th>نسبة الفوز</th><th>صافي R</th><th>Profit Factor</th></tr></thead><tbody>` +
+        regimeRows.map(([k, label]) => {
+          const m = regimeStats[k] || {};
+          const nr = Number(m.netR || 0);
+          return `<tr><td>${label}</td><td class="ltr">${fmtInt(m.trades || 0)}</td><td class="ltr">${fmt(m.winRatePct || 0, 1)}%</td><td class="ltr" style="color:${nr >= 0 ? '#22C55E' : '#EF4444'};">${nr >= 0 ? '+' : ''}${fmt(nr, 2)}R</td><td class="ltr">${fmt(m.profitFactor || 0, 2)}</td></tr>`;
+        }).join('') + `</tbody></table></div>`
+      : '<div class="empty">لا توجد نتائج كافية حسب أنظمة السوق حتى الآن.</div>';
 
     // Evolution timeline cards
     const evos = state.evolutionLog || [];
