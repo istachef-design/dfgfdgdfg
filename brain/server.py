@@ -1363,6 +1363,20 @@ async def bridge_signal(request: Request) -> JSONResponse:
 
     cap_plan = _current_capital_plan(setup_obj)
     trail_plan = cap_plan["trailPlan"]
+
+    # Central server-side execution vetoes; the EA must independently enforce its own limits too.
+    live_spread = int(_clamp(b.get("spreadPts", (_telemetry or {}).get("spreadPts", 0)), 0, 50_000, 0))
+    daily_net_r = float((_telemetry or {}).get("dailyNetR") or 0.0)
+    daily_loss_cap_r = float(config.get("max_daily_loss_r", 3.0))
+    if action in ("BUY", "SELL") and not bool(cap_plan.get("tradeAllowed", False)):
+        action = "HOLD"
+        reason = cap_plan.get("blockReasonAr") or "RISK_PLAN_BLOCKED"
+    if action in ("BUY", "SELL") and live_spread > int(config.get("max_spread_pts", 60)):
+        action = "HOLD"
+        reason = "MAX_SPREAD_EXCEEDED"
+    if action in ("BUY", "SELL") and daily_net_r <= -abs(daily_loss_cap_r):
+        action = "HOLD"
+        reason = "DAILY_LOSS_LIMIT_REACHED"
     if not execution_allowed:
         action = "HOLD"
         reason = execution_gate_reason
