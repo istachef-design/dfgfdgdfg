@@ -9,7 +9,7 @@ import pandas as pd
 
 from brain.features import build_feature_matrix
 from brain.risk import compute_ai_risk_plan
-from brain.trainer import _validate_training_frame
+from brain.trainer import _market_regime_at, _validate_training_frame
 
 
 def _bars(n: int = 500) -> pd.DataFrame:
@@ -51,6 +51,16 @@ class ModelIntegrityTests(unittest.TestCase):
         x_changed, _ = build_feature_matrix(changed)
 
         np.testing.assert_allclose(x_original[:300], x_changed[:300], rtol=0.0, atol=1e-6)
+
+    def test_market_regime_classifier_identifies_trend_and_volatility(self) -> None:
+        ind = {
+            "atr_ratio": np.array([1.0, 2.0]),
+            "hurst": np.array([0.62, 0.58]),
+            "h1_slope": np.array([0.20, 0.20]),
+            "h4_slope": np.array([0.08, 0.08]),
+        }
+        self.assertEqual(_market_regime_at(ind, 0), "trend_up")
+        self.assertEqual(_market_regime_at(ind, 1), "high_volatility")
 
     def test_risk_plan_blocks_without_a_validated_model(self) -> None:
         plan = compute_ai_risk_plan(
