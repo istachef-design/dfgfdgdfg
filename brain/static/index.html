@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ذكاء الذهب v5.0 · نظرية ألمازوف والتطوير الذاتي</title>
+<style>
+  :root {
+    --bg: #07090D;
+    --panel: #0D1119;
+    --card: #121722;
+    --card-hi: #171E2D;
+    --line: #1E2638;
+    --line-hi: #2B364E;
+    --gold: #D4A645;
+    --gold-hi: #F0C76B;
+    --gold-soft: rgba(212,166,69,0.14);
+    --text: #EEF1F7;
+    --muted: #8E9AB0;
+    --dim: #5E6A80;
+    --green: #22C55E;
+    --green-soft: rgba(34,197,94,0.13);
+    --red: #EF4444;
+    --red-soft: rgba(239,68,68,0.13);
+    --blue: #38BDF8;
+    --blue-soft: rgba(56,189,248,0.13);
+    --amber: #F59E0B;
+    --amber-soft: rgba(245,158,11,0.13);
+    --purple: #A78BFA;
+    --purple-soft: rgba(167,139,250,0.13);
+    --radius: 10px;
+    --font: "Segoe UI", "Tahoma", "Arial", system-ui, -apple-system, sans-serif;
+    --mono: "Consolas", "Cascadia Mono", "Courier New", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; line-height: 1.5; min-height: 100vh; }
+  button, input, select { font-family: inherit; font-size: 12px; }
+  .ltr { direction: ltr; unicode-bidi: embed; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* Topbar */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(10,13,20,0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1480px; margin: 0 auto;
+    padding: 10px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, rgba(212,166,69,0.28), rgba(212,166,69,0.06));
+    border: 1px solid rgba(212,166,69,0.45);
+    display: grid; place-items: center; color: var(--gold-hi);
+  }
+  .brand h1 { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: 0.2px; }
+  .brand small { display: block; font-size: 11px; color: var(--gold-hi); }
+
+  .status-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 7px;
+    background: var(--card); border: 1px solid var(--line);
+    font-size: 11px; color: var(--muted);
+  }
+  .chip strong { color: var(--text); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  /* Tabs */
+  .tabs-bar {
+    max-width: 1480px; margin: 0 auto;
+    padding: 0 18px;
+    display: flex; gap: 4px; overflow-x: auto;
+    border-top: 1px solid rgba(30,38,56,0.55);
+  }
+  .tab-btn {
+    appearance: none; background: transparent; border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted); cursor: pointer;
+    padding: 10px 13px; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.02); }
+  .tab-btn.active { color: var(--gold-hi); border-bottom-color: var(--gold); }
+  .tab-badge {
+    background: var(--gold-soft); color: var(--gold-hi);
+    border: 1px solid rgba(212,166,69,0.35);
+    border-radius: 5px; padding: 0 5px; font-size: 10px; font-family: var(--mono);
+  }
+  .tab-badge.green { background: var(--green-soft); color: var(--green); border-color: rgba(34,197,94,0.35); }
+  .tab-badge.red { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.35); }
+
+  /* Main layout */
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 16px 18px 40px; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; animation: fadeIn .16s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .g-side { grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); }
+  @media (max-width: 1080px) {
+    .g-side, .g3, .g4 { grid-template-columns: 1fr; }
+    .g2 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .card.gold { border-color: rgba(212,166,69,0.4); background: linear-gradient(180deg, rgba(212,166,69,0.06), var(--panel)); }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding-bottom: 10px; margin-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 7px; }
+  .card-sub { font-size: 11px; color: var(--muted); }
+
+  /* KPI tiles */
+  .kpi {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 9px; padding: 11px 13px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .kpi-val { font-size: 19px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+  .kpi-val.sm { font-size: 15px; }
+  .kpi-val.green { color: var(--green); }
+  .kpi-val.red { color: var(--red); }
+  .kpi-val.gold { color: var(--gold-hi); }
+  .kpi-val.blue { color: var(--blue); }
+  .kpi-val.amber { color: var(--amber); }
+  .kpi-hint { font-size: 10px; color: var(--dim); margin-top: 2px; }
+
+  /* Flash tick */
+  .flash-up { animation: flashG .45s ease-out; }
+  .flash-dn { animation: flashR .45s ease-out; }
+  @keyframes flashG { 0% { color: #86EFAC; background: rgba(34,197,94,0.22); } 100% { background: transparent; } }
+  @keyframes flashR { 0% { color: #FCA5A5; background: rgba(239,68,68,0.22); } 100% { background: transparent; } }
+
+  /* Shield Banner */
+  .banner {
+    border-radius: 9px; padding: 10px 14px;
+    border: 1px solid var(--line); background: var(--card);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .banner.clear { border-color: rgba(34,197,94,0.3); background: rgba(34,197,94,0.06); }
+  .banner.warn { border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.09); }
+  .banner.danger { border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.1); }
+  .banner-msg { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 600; }
+
+  /* Buttons */
+  .btn {
+    appearance: none; cursor: pointer;
+    border-radius: 7px; padding: 7px 13px;
+    font-weight: 600; border: 1px solid var(--line-hi);
+    background: var(--card-hi); color: var(--text);
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background .15s, border-color .15s, transform .08s;
+  }
+  .btn:hover { background: #1E273A; border-color: #394866; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.gold { background: var(--gold); color: #07090D; border-color: var(--gold); }
+  .btn.gold:hover { background: var(--gold-hi); }
+  .btn.green { background: var(--green-soft); color: var(--green); border-color: rgba(34,197,94,0.4); }
+  .btn.green:hover { background: rgba(34,197,94,0.22); }
+  .btn.red { background: var(--red-soft); color: var(--red); border-color: rgba(239,68,68,0.4); }
+  .btn.red:hover { background: rgba(239,68,68,0.22); }
+  .btn.sm { padding: 4px 9px; font-size: 11px; }
+  .btn-group { display: inline-flex; border: 1px solid var(--line-hi); border-radius: 7px; overflow: hidden; }
+  .btn-group button {
+    border: none; background: var(--card); color: var(--muted);
+    padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .btn-group button.active { background: var(--gold); color: #07090D; }
+
+  /* Chart frame */
+  .chart-wrap {
+    position: relative; width: 100%; height: 390px;
+    background: #080B11; border: 1px solid var(--line);
+    border-radius: 9px; overflow: hidden;
+  }
+  .chart-wrap.sm { height: 280px; }
+  .chart-wrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .chart-hud {
+    position: absolute; top: 8px; right: 10px; left: 76px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    pointer-events: none; font-size: 11px;
+  }
+  .ohlc-pill {
+    background: rgba(7,9,13,0.82); border: 1px solid rgba(30,38,56,0.9);
+    border-radius: 6px; padding: 3px 8px; color: var(--muted);
+    direction: ltr; font-family: var(--mono); font-size: 11px;
+  }
+  .pattern-pill {
+    background: rgba(212,166,69,0.12); border: 1px solid rgba(212,166,69,0.4);
+    border-radius: 6px; padding: 3px 9px; color: var(--gold-hi);
+    font-size: 11px; font-weight: 600;
+  }
+  .pattern-pill.buy { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.45); color: #86EFAC; }
+  .pattern-pill.sell { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.45); color: #FCA5A5; }
+  .legend-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+
+  /* Progress */
+  .prog { width: 100%; height: 8px; background: #0A0E16; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-hi)); transition: width .35s ease; }
+  .prog-fill.green { background: linear-gradient(90deg, #16A34A, #22C55E); }
+
+  /* Tables */
+  .tbl-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: right; color: var(--muted); font-weight: 600; font-size: 11px;
+    padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--card);
+    white-space: nowrap;
+  }
+  td { padding: 8px 10px; border-bottom: 1px solid rgba(30,38,56,0.55); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.015); }
+  .tag {
+    display: inline-block; padding: 2px 7px; border-radius: 5px;
+    font-size: 10px; font-weight: 700; white-space: nowrap;
+  }
+  .tag.green { background: var(--green-soft); color: var(--green); }
+  .tag.red { background: var(--red-soft); color: var(--red); }
+  .tag.gold { background: var(--gold-soft); color: var(--gold-hi); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); }
+  .tag.blue { background: var(--blue-soft); color: var(--blue); }
+  .tag.purple { background: var(--purple-soft); color: var(--purple); }
+  .tag.gray { background: rgba(142,154,176,0.14); color: var(--muted); }
+
+  /* Form controls */
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .field input, .field select {
+    background: #080B11; border: 1px solid var(--line-hi); color: var(--text);
+    border-radius: 7px; padding: 7px 10px; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--gold); }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(30,38,56,0.5); }
+  .switch-row:last-child { border-bottom: none; }
+
+  /* Thoughts / Steps list */
+  .steps-list { max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+  .step-item {
+    background: var(--card); border: 1px solid var(--line);
+    border-right: 3px solid var(--gold); border-radius: 7px; padding: 8px 11px;
+  }
+  .step-item-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 12px; color: var(--text); }
+  .step-item-det { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Evolution Diff cards */
+  .evo-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 13px 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .evo-diff-box {
+    background: #080B11; border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+  }
+  .diff-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #CBD5E1; }
+  .diff-list li::before { content: "◆ "; color: var(--gold-hi); }
+
+  /* Library cards */
+  .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+  .lib-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 13px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .lib-card.book { border-top: 2px solid var(--gold); }
+  .lib-card.evolved { border-top: 2px solid var(--purple); }
+  .svg-frame {
+    background: #070A10; border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px; display: grid; place-items: center;
+  }
+  .svg-frame svg { width: 100%; height: 118px; display: block; }
+  .params-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .param-kv {
+    background: #080B11; border: 1px solid var(--line); border-radius: 5px;
+    padding: 2px 6px; font-size: 10px; color: var(--muted); direction: ltr; font-family: var(--mono);
+  }
+
+  /* Feature bars */
+  .feat-row { display: grid; grid-template-columns: 140px 1fr 48px; gap: 8px; align-items: center; font-size: 11px; margin-bottom: 6px; }
+  .feat-track { height: 7px; background: #080B11; border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+  .feat-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--blue)); }
+
+  /* Inline confirm bar */
+  .confirm-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.45);
+    border-radius: 8px; padding: 9px 12px; margin-top: 10px;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 18px; left: 18px; z-index: 90;
+    background: #141B29; border: 1px solid var(--gold); color: var(--text);
+    padding: 10px 15px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity .2s, transform .2s;
+  }
+  #toast.show { opacity: 1; transform: none; }
+  #toast.err { border-color: var(--red); }
+  #toast.ok { border-color: var(--green); }
+
+  .empty { text-align: center; color: var(--dim); padding: 24px 12px; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 11px; }
+  .mb12 { margin-bottom: 12px; }
+  .mt12 { margin-top: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17l5-9 4 6 4-8 5 11"/>
+          <path d="M3 20h18"/>
+        </svg>
+      </div>
+      <div>
+        <h1>ذكاء الذهب · ألمازوف المتطور v5.0</h1>
+        <small>فراكتالات نموذج 1.9 · تطوير ذاتي · إدارة رأس مال ذكية · درع الأخبار</small>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <div class="chip"><span class="dot" id="dot-bridge"></span><span>الجسر:</span><strong id="lbl-bridge">جاري الاتصال...</strong></div>
+      <div class="chip"><span class="dot" id="dot-news"></span><span>الأخبار:</span><strong id="lbl-news">فحص...</strong></div>
+      <div class="chip"><span>البطل:</span><strong class="ltr" id="lbl-champ">SHADOW</strong></div>
+      <div class="chip"><span>الشموع:</span><strong class="mono" id="lbl-bars">0</strong></div>
+      <div class="chip"><span>الساعة:</span><strong class="ltr" id="lbl-clock">--:--:--</strong></div>
+    </div>
+  </div>
+
+  <nav class="tabs-bar" id="tabs-nav">
+    <button class="tab-btn active" data-tab="live">البث الحي والبطل</button>
+    <button class="tab-btn" data-tab="evolve">التفكير والتطوير الذاتي</button>
+    <button class="tab-btn" data-tab="shadow">مختبر الظل والبطل <span class="tab-badge" id="badge-shadow">0</span></button>
+    <button class="tab-btn" data-tab="library">مكتبة القواعد والنماذج <span class="tab-badge" id="badge-lib">5</span></button>
+    <button class="tab-btn" data-tab="capital">إدارة رأس المال</button>
+    <button class="tab-btn" data-tab="news">الأخبار والعطلات <span class="tab-badge" id="badge-news">0</span></button>
+    <button class="tab-btn" data-tab="backups">النسخ والسجل</button>
+  </nav>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= TAB 1: LIVE ================= -->
+  <section class="tab-pane active" id="tab-live">
+    <div id="live-news-banner" class="banner clear">
+      <div class="banner-msg"><span class="dot ok" id="banner-news-dot"></span><span id="banner-news-text">الأوضاع الإخبارية طبيعية — التداول مسموح.</span></div>
+      <div class="small muted" id="banner-news-next"></div>
+    </div>
+
+    <!-- Backfill progress -->
+    <div id="backfill-card" class="card mb12" style="display:none;">
+      <div class="between mb12" style="margin-bottom:6px;">
+        <span class="card-title">سحب البيانات التاريخية التلقائي من MT5</span>
+        <span class="mono small" id="bf-label">0 / 500,000</span>
+      </div>
+      <div class="prog"><div class="prog-fill" id="bf-fill" style="width:0%"></div></div>
+    </div>
+
+    <!-- Live quote + KPI row -->
+    <div class="grid g4 mb12">
+      <div class="kpi">
+        <div class="kpi-label">سعر البيع (Bid) / الشراء (Ask) · <span class="ltr" id="lbl-symbol">XAUUSD</span></div>
+        <div class="row" style="align-items:baseline;gap:10px;">
+          <span class="kpi-val gold ltr" id="q-bid">--</span>
+          <span class="muted ltr" style="font-size:13px;" id="q-ask">/ --</span>
+        </div>
+        <div class="kpi-hint">السبريد: <span class="mono" id="q-spread">--</span> نقطة · آخر نبضة: <span class="ltr" id="q-age">--</span></div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-label">حساب المنصة (MT5) · صافي اليوم</div>
+        <div class="kpi-val sm ltr" id="mt5-eq">$0.00</div>
+        <div class="kpi-hint">اليوم: <span class="mono" id="mt5-day-r">0.00R</span> (<span class="mono" id="mt5-day-tr">0</span> صفقة) · <span id="mt5-mode">DEMO</span></div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-label">مخاطرة الذكاء وحجم اللوت المحسوب</div>
+        <div class="row" style="align-items:baseline;gap:10px;">
+          <span class="kpi-val blue ltr" id="cap-mini-risk">0.35%</span>
+          <span class="muted ltr" style="font-size:13px;" id="cap-mini-lot">(0.01 lot)</span>
+        </div>
+        <div class="kpi-hint">رأس المال: <span class="ltr" id="cap-mini-usd">$1,000</span> · حجز: <span class="ltr" id="cap-mini-lock">+1.00R</span></div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-label">نموذج ألمازوف على البث الحي</div>
+        <div class="kpi-val sm" id="champ-pat-status">جارٍ المسح...</div>
+        <div class="kpi-hint" id="champ-pat-meta">يرسم النموذج تلقائياً عند رصد الموجة التأسيسية والترايدنت.</div>
+      </div>
+    </div>
+
+    <!-- Main Candlestick + Pattern Drawing -->
+    <div class="card mb12">
+      <div class="card-head">
+        <div>
+          <span class="card-title">شاشة الشموع الحية للذهب (رسم نموذج ألمازوف للبطل مباشرة)</span>
+          <span class="card-sub" style="display:block;">تحديث لحظي كل ~250ms مع رسم الموجة التأسيسية (Origin)، الترايدنت (α → β)، خط إلغاء 23.6%، الدخول، الوقف، والهدف 161.8%</span>
+        </div>
+        <div class="row">
+          <div class="btn-group" id="live-tf-group">
+            <button data-tf="M5" class="active">M5</button>
+            <button data-tf="M15">M15</button>
+            <button data-tf="H1">H1</button>
+          </div>
+          <button class="btn sm" id="btn-toggle-pat">إخفاء/إظهار الرسم</button>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="canvas-live"></canvas>
+        <div class="chart-hud">
+          <div class="ohlc-pill" id="hud-live-ohlc">مرّر المؤشر فوق الشموع لعرض الأسعار</div>
+          <div class="pattern-pill" id="hud-live-pat">لا يوجد نموذج ألمازوف نشط حالياً</div>
+        </div>
+      </div>
+
+      <div class="legend-bar">
+        <span class="legend-item"><span class="swatch" style="background:#D4A645;"></span>EMA 20</span>
+        <span class="legend-item"><span class="swatch" style="background:#38BDF8;"></span>EMA 50</span>
+        <span class="legend-item"><span class="swatch" style="background:#F0C76B;"></span>مسار ألمازوف (Origin → α → β)</span>
+        <span class="legend-item"><span class="swatch" style="background:#EF4444;"></span>خط إلغاء 23.6% / SL</span>
+        <span class="legend-item"><span class="swatch" style="background:#22C55E;"></span>هدف فيبوناتشي 161.8%</span>
+        <span class="legend-item"><span class="swatch" style="background:#A78BFA;"></span>هدف ممتد 176.4% / Trail SL</span>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">الصفقات المفتوحة على MT5</span>
+          <span class="tag gray" id="open-pos-cnt">0</span>
+        </div>
+        <div class="tbl-wrap" id="open-pos-wrap"><div class="empty">لا توجد صفقات مفتوحة حالياً.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">آخر الصفقات المغلقة (MT5)</span>
+          <span class="tag gray" id="closed-tr-cnt">0</span>
+        </div>
+        <div class="tbl-wrap" id="closed-tr-wrap"><div class="empty">لا توجد صفقات مغلقة بعد.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 2: EVOLUTION ================= -->
+  <section class="tab-pane" id="tab-evolve">
+    <div class="card gold mb12">
+      <div class="between">
+        <div>
+          <span class="card-title">محرك التفكير والتطوير الذاتي لإستراتيجية ألمازوف (نموذج 1.9)</span>
+          <span class="card-sub" style="display:block;">بدل العتبات العشوائية: يختبر الذكاء 17 تطويراً على قواعد ألمازوف، يتعلم حجز الأرباح والوقف المتحرك، ويدرّب قاضي جودة LightGBM على النماذج المؤكدة فقط.</span>
+        </div>
+        <div class="row">
+          <span class="chip"><span>التدريب القادم:</span><strong id="lbl-sched">--</strong></span>
+          <button class="btn gold" id="btn-train">ابدأ دورة تطوير ذاتي الآن</button>
+        </div>
+      </div>
+      <div class="mt12">
+        <div class="between small mb12" style="margin-bottom:5px;">
+          <span id="train-label" class="muted">جاهز للتطوير — يتم أخذ نسخة احتياطية تلقائية قبل كل تدريب.</span>
+          <span class="mono" id="train-pct">0%</span>
+        </div>
+        <div class="prog"><div class="prog-fill" id="train-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="grid g-side mb12">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">شاشة التحليل والتعلّم المباشر (شموع + نطاق ATR + نموذج ألمازوف)</span>
+          <span class="small muted">يعرض قراءة السوق الحالية التي يبني عليها الذكاء قراراته</span>
+        </div>
+        <div class="chart-wrap sm">
+          <canvas id="canvas-think"></canvas>
+          <div class="chart-hud">
+            <div class="ohlc-pill" id="hud-think-ohlc">M5 · نطاق تقلب ATR(14)</div>
+            <div class="pattern-pill" id="hud-think-pat">رصد البنية</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">سلسلة التفكير الحية</span>
+          <span class="tag gold" id="steps-cnt">0 خطوة</span>
+        </div>
+        <div class="steps-list" id="train-steps"><div class="empty">ابدأ دورة تطوير لرؤية خطوات التفكير المباشر للذكاء.</div></div>
+      </div>
+    </div>
+
+    <div class="grid g2 mb12">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">نتائج الثبات الزمني (Walk-Forward) لآخر نسخة</span>
+          <span class="tag gray" id="wf-badge">--</span>
+        </div>
+        <div class="grid g3" id="wf-folds-wrap"><div class="empty" style="grid-column:1/-1;">بانتظار أول دورة تطوير.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">أهم العوامل المؤثرة في جودة النموذج (LightGBM Judge)</span>
+          <span class="small muted">تُقاس على صفقات ألمازوف المؤكدة فقط</span>
+        </div>
+        <div id="features-wrap"><div class="empty">ستظهر الأوزان بعد أول دورة تدريب.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">سجل التطورات الذاتية مع الشرح والخطاطة (قبل ↔ بعد)</span>
+        <span class="tag purple" id="evo-cnt">0 تطور</span>
+      </div>
+      <div id="evo-log-wrap" class="grid g2"><div class="empty" style="grid-column:1/-1;">لم يتم تسجيل أي تطوير بعد — اضغط "ابدأ دورة تطوير ذاتي الآن".</div></div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 3: SHADOW LAB ================= -->
+  <section class="tab-pane" id="tab-shadow">
+    <div class="card mb12">
+      <div class="card-head">
+        <div>
+          <span class="card-title">مختبر الظل والبطل — شاشة المنافس المباشرة</span>
+          <span class="card-sub" style="display:block;">كل نموذج مطوّر يعمل افتراضياً أولاً على الأسعار الحية والسبريد الحقيقي (20 صفقة موجبة قبل الاعتماد)</span>
+        </div>
+        <div class="row">
+          <label class="small muted">اختر المنافس:</label>
+          <select id="sel-challenger" style="min-width:210px;background:#080B11;color:#EEF1F7;border:1px solid #2B364E;border-radius:7px;padding:6px 9px;"></select>
+        </div>
+      </div>
+
+      <div class="chart-wrap sm mb12">
+        <canvas id="canvas-shadow"></canvas>
+        <div class="chart-hud">
+          <div class="ohlc-pill" id="hud-shadow-ohlc">مراقبة النموذج المنافس افتراضياً</div>
+          <div class="pattern-pill" id="hud-shadow-pat">لا يوجد نموذج منافس</div>
+        </div>
+      </div>
+
+      <div id="shadow-compare-wrap"><div class="empty">لا يوجد نماذج منافسة قيد الاختبار حالياً.</div></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">الصفقات الافتراضية (Shadow Trades)</span>
+          <span class="tag gray" id="sh-trades-cnt">0</span>
+        </div>
+        <div class="tbl-wrap" id="sh-trades-wrap"><div class="empty">لا توجد صفقات افتراضية مغلقة بعد.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">البطل الحالي والأرشيف</span>
+          <span class="tag gray" id="arch-cnt">0</span>
+        </div>
+        <div class="tbl-wrap" id="arch-wrap"><div class="empty">لا توجد نسخ مؤرشفة بعد.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 4: RULES LIBRARY ================= -->
+  <section class="tab-pane" id="tab-library">
+    <div class="card mb12">
+      <div class="between">
+        <div>
+          <span class="card-title">مكتبة قواعد ونماذج ألمازوف (الأصلية + المطوّرة ذاتياً)</span>
+          <span class="card-sub" style="display:block;">القواعد الخمس الأساسية من كتاب أليكسي ألمازوف مع خطاطة توضيحية لكل قاعدة، وتُضاف إليها تلقائياً كل قاعدة جديدة يبتكرها الذكاء.</span>
+        </div>
+        <div class="btn-group" id="lib-filter-group">
+          <button data-f="all" class="active">الكل</button>
+          <button data-f="book">قواعد الكتاب</button>
+          <button data-f="evolved">تطويرات الذكاء</button>
+        </div>
+      </div>
+    </div>
+    <div class="lib-grid" id="library-grid"><div class="empty">جارٍ تحميل المكتبة...</div></div>
+  </section>
+
+  <!-- ================= TAB 5: CAPITAL & SMART RISK ================= -->
+  <section class="tab-pane" id="tab-capital">
+    <div class="grid g-side mb12">
+      <div class="card gold">
+        <div class="card-head">
+          <span class="card-title">مركز إدارة رأس المال الذكية</span>
+          <span class="tag gold">الذكاء يحدد نسبة المخاطرة تلقائياً</span>
+        </div>
+        <p class="small muted mb12">أنت تحدد فقط رأس المال المتاح للتداول، بينما يحسب الذكاء نسبة المخاطرة الآمنة لكل صفقة (بين 0.20% و 1.50% عبر ربع معادلة كيلي) وحجم اللوت الدقيق حسب قوة القاعدة ودرع التراجع.</p>
+
+        <div class="row mb12" style="align-items:flex-end;">
+          <div class="field" style="flex:1;min-width:190px;">
+            <label for="inp-capital">رأس المال المتاح للتداول ($)</label>
+            <input type="number" id="inp-capital" min="50" max="10000000" step="50" value="1000" class="ltr">
+          </div>
+          <button class="btn gold" id="btn-save-capital">حفظ وتحديث الحسابات</button>
+        </div>
+
+        <div class="grid g3 mb12">
+          <div class="kpi">
+            <div class="kpi-label">نسبة المخاطرة (قرار الذكاء)</div>
+            <div class="kpi-val gold ltr" id="cap-risk-pct">0.35%</div>
+            <div class="kpi-hint" id="cap-conviction">قوة القاعدة: مبدئية</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">المبلغ المعرّض للمخاطرة</div>
+            <div class="kpi-val ltr" id="cap-risk-usd">$3.50</div>
+            <div class="kpi-hint">سقف اليوم: <span class="ltr" id="cap-day-loss">-$10.50</span> (-3.0R)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">حجم اللوت المقترح للذهب</div>
+            <div class="kpi-val blue ltr" id="cap-est-lots">0.01</div>
+            <div class="kpi-hint">مسافة وقف مرجعية: <span class="ltr" id="cap-sl-ref">$3.50</span></div>
+          </div>
+        </div>
+
+        <div class="evo-diff-box small" id="cap-reason-ar">جارٍ حساب خطة رأس المال...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">حجز الأرباح والوقف المتحرك الذكي (MFE / MAE)</span>
+          <span class="tag green">نشط في الجسر v5.00</span>
+        </div>
+
+        <div class="svg-frame mb12">
+          <svg viewBox="0 0 360 120" xmlns="http://www.w3.org/2000/svg">
+            <line x1="20" y1="95" x2="340" y2="95" stroke="#26324A" stroke-width="1"/>
+            <line x1="20" y1="75" x2="340" y2="75" stroke="#EF4444" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="24" y="71" fill="#EF4444" font-size="9">SL الأولي</text>
+            <line x1="20" y1="58" x2="340" y2="58" stroke="#F0C76B" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="24" y="54" fill="#F0C76B" font-size="9">دخول + تأمين الربح</text>
+            <path d="M 30 75 Q 85 68 125 50 T 205 28 T 300 22" fill="none" stroke="#22C55E" stroke-width="2.5"/>
+            <path d="M 30 75 L 125 75 L 130 56 L 200 56 L 250 38 L 300 32" fill="none" stroke="#A78BFA" stroke-width="2" stroke-dasharray="5 3"/>
+            <circle cx="125" cy="50" r="4" fill="#F0C76B"/>
+            <text x="115" y="42" fill="#F0C76B" font-size="9">حجز +Lock</text>
+            <circle cx="205" cy="28" r="4" fill="#A78BFA"/>
+            <text x="190" y="18" fill="#A78BFA" font-size="9">تتبع Trail</text>
+            <circle cx="300" cy="22" r="4" fill="#22C55E"/>
+            <text x="275" y="14" fill="#22C55E" font-size="9">TP 161.8%</text>
+          </svg>
+        </div>
+
+        <div class="grid g2 mb12">
+          <div class="kpi"><div class="kpi-label">تفعيل حجز الربح</div><div class="kpi-val sm green ltr" id="tr-lock-trig">+1.00R</div><div class="kpi-hint">يُرفع الوقف إلى +<span class="ltr" id="tr-lock-off">0.15R</span></div></div>
+          <div class="kpi"><div class="kpi-label">تفعيل الوقف المتحرك</div><div class="kpi-val sm blue ltr" id="tr-act">+1.35R</div><div class="kpi-hint">المسافة: <span class="ltr" id="tr-mult">1.40</span> ATR</div></div>
+          <div class="kpi"><div class="kpi-label">متوسط أقصى ربح (MFE)</div><div class="kpi-val sm ltr" id="tr-mfe">--</div><div class="kpi-hint">يُضيق 28% عند دايفرجنس Spark</div></div>
+          <div class="kpi"><div class="kpi-label">متوسط أقصى انعكاس (MAE)</div><div class="kpi-val sm ltr" id="tr-mae">--</div><div class="kpi-hint">درع التراجع الحالي: <span class="ltr" id="cap-dd">0.0%</span></div></div>
+        </div>
+        <p class="small muted" id="tr-note-ar">يتعلم الذكاء نقاط الحجز والتتبع تلقائياً من مسار الصفقات السابقة في التدريب.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 6: NEWS & HOLIDAYS ================= -->
+  <section class="tab-pane" id="tab-news">
+    <div id="news-shield-box" class="banner clear">
+      <div class="banner-msg"><span class="dot ok" id="ns-dot"></span><span id="ns-text">الأوضاع الإخبارية طبيعية.</span></div>
+      <div class="row">
+        <span class="small muted">المصدر: <strong id="ns-source">--</strong></span>
+        <button class="btn sm gold" id="btn-news-refresh">تحديث الأخبار الآن</button>
+      </div>
+    </div>
+
+    <div class="grid g-side mb12">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">أخبار الدولار والذهب اليوم والأسبوع</span>
+          <span class="small muted">يتوقف التداول تلقائياً حول الأخبار القوية فقط</span>
+        </div>
+        <div class="tbl-wrap" id="news-table-wrap"><div class="empty">لا توجد أخبار محمّلة حالياً — اضغط "تحديث الأخبار الآن" أو ارفع ملف CSV.</div></div>
+      </div>
+
+      <div class="grid" style="align-content:start;">
+        <div class="card">
+          <div class="card-head"><span class="card-title">نافذة إيقاف التداول حول الخبر القوي</span></div>
+          <div class="grid g2 mb12">
+            <div class="field">
+              <label for="inp-news-before">دقائق قبل الخبر</label>
+              <input type="number" id="inp-news-before" min="1" max="60" value="5" class="ltr">
+            </div>
+            <div class="field">
+              <label for="inp-news-after">دقائق بعد الخبر</label>
+              <input type="number" id="inp-news-after" min="1" max="60" value="5" class="ltr">
+            </div>
+          </div>
+          <button class="btn gold sm" id="btn-save-news-win">حفظ نافذة الحماية</button>
+          <p class="small muted mt12">تنبيه شفاف: موقع Investing.com يمنع السحب الآلي عبر Cloudflare، لذا نستخدم موجز تقويم اقتصادي مجاني ومباشر مع عطلات الذهب الرسمية المدمجة + إمكانية رفع CSV يدوياً.</p>
+          <div class="row mt12">
+            <label class="btn sm" style="cursor:pointer;">
+              رفع تقويم CSV اختياري
+              <input type="file" id="inp-news-csv" accept=".csv" style="display:none;">
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">العطلات الرسمية القادمة (سيولة ضعيفة/إغلاق)</span></div>
+          <div id="holidays-wrap"><div class="empty">جارٍ تحميل جدول العطلات...</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 7: BACKUPS & LOGS ================= -->
+  <section class="tab-pane" id="tab-backups">
+    <div class="grid g-side mb12">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <span class="card-title">النسخ الاحتياطية التلقائية (data\backups\)</span>
+            <span class="card-sub" style="display:block;">يُحفظ نسخة كاملة تلقائياً قبل أي تعديل إعدادات أو تدريب أو اعتماد بطل (يحتفظ بآخر 10 نسخ)</span>
+          </div>
+          <button class="btn gold sm" id="btn-create-backup">إنشاء نسخة الآن</button>
+        </div>
+        <div id="restore-confirm-slot"></div>
+        <div class="tbl-wrap" id="backups-wrap"><div class="empty">لا توجد نسخ احتياطية بعد.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">إعدادات الجلسة والتنبيهات والأمان</span>
+          <button class="btn sm" id="btn-test-notif">اختبار الصوت</button>
+        </div>
+        <div class="grid g2 mb12">
+          <div class="field"><label>بداية الجلسة (ساعة)</label><input type="number" id="s-open-h" min="0" max="23" class="ltr"></div>
+          <div class="field"><label>نهاية الجلسة (ساعة)</label><input type="number" id="s-close-h" min="0" max="23" class="ltr"></div>
+          <div class="field"><label>سقف خسارة اليوم (R)</label><input type="number" id="s-max-r" min="0.5" max="20" step="0.5" class="ltr"></div>
+          <div class="field"><label>أقصى سبريد (نقطة)</label><input type="number" id="s-max-sp" min="0" max="500" class="ltr"></div>
+          <div class="field"><label>دورية التطوير (أيام)</label><input type="number" id="s-retrain-d" min="1" max="90" class="ltr"></div>
+          <div class="field"><label>حد صفقات الظل للجاهزية</label><input type="number" id="s-shadow-min" min="5" max="200" class="ltr"></div>
+        </div>
+        <div class="switch-row"><span class="small">تفعيل الصوت عند التنبيهات</span><input type="checkbox" id="s-sound"></div>
+        <div class="switch-row"><span class="small">منبّه الاستيقاظ قبل الجلسة</span><input type="checkbox" id="s-wake"></div>
+        <div class="row mt12">
+          <button class="btn gold sm" id="btn-save-settings">حفظ الإعدادات</button>
+          <button class="btn sm" id="btn-resync-bars">إعادة مزامنة الشموع (500K)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">سجل الأحداث والرقابة المباشر</span>
+        <select id="sel-ev-filter" style="background:#080B11;color:#EEF1F7;border:1px solid #2B364E;border-radius:6px;padding:4px 8px;">
+          <option value="all">جميع الأحداث</option>
+          <option value="danger">تنبيهات خطرة</option>
+          <option value="warn">تحذيرات ومنافسين</option>
+          <option value="success">نجاح واعتماد</option>
+          <option value="info">معلومات</option>
+        </select>
+      </div>
+      <div class="tbl-wrap" id="events-wrap"><div class="empty">لا توجد أحداث مسجّلة بعد.</div></div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const state = {
+    tab: 'live',
+    liveTf: 'M5',
+    showPattern: true,
+    libFilter: 'all',
+    evFilter: 'all',
+    selectedChallenger: '',
+    pendingApprove: '',
+    pendingRestore: '',
+    candles: [],
+    patterns: { champion: null, shadow: {} },
+    telemetry: null,
+    openPositions: [],
+    closedTrades: [],
+    shadowTrades: [],
+    events: [],
+    settings: {},
+    capitalPlan: null,
+    news: null,
+    rulesLibrary: [],
+    evolutionLog: [],
+    backups: [],
+    backfill: null,
+    schedule: null,
+    models: { champion: null, challengers: [], archived: [], rejected: [] },
+    trainingStatus: { isTraining: false, progressPct: 0, steps: [] },
+    lastBid: 0,
+    lastTickAtMs: 0,
+    hover: { live: null, think: null, shadow: null },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const fmt = (n, d = 2) => (Number.isFinite(Number(n)) ? Number(n).toFixed(d) : '--');
+  const fmtInt = (n) => (Number.isFinite(Number(n)) ? Math.round(Number(n)).toLocaleString('en-US') : '0');
+
+  let toastTimer = null;
+  function toast(msg, kind = 'ok') {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = 'show ' + (kind === 'err' ? 'err' : 'ok');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = ''; }, 3400);
+  }
+
+  function playChime() {
+    if (!state.settings.soundEnabled) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(660, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.36);
+    } catch (_) {}
+  }
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, opts);
+    if (!res.ok) {
+      let msg = 'HTTP ' + res.status;
+      try { const j = await res.json(); msg = j.detail || msg; } catch (_) {}
+      throw new Error(msg);
+    }
+    return res.json();
+  }
+
+  // ===== SVG Rule Diagrams (100% offline!) =====
+  function ruleDiagramSvg(type) {
+    const bg = '#070A10';
+    if (type === 'origin_236') {
+      return `<svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+        <rect width="320" height="118" fill="${bg}"/>
+        <line x1="20" y1="88" x2="300" y2="88" stroke="#EF4444" stroke-width="1.2" stroke-dasharray="5 3"/>
+        <text x="24" y="83" fill="#EF4444" font-size="10">إلغاء 23.6% فيبوناتشي</text>
+        <path d="M 30 98 L 110 22 L 165 62 L 220 38 L 250 56" fill="none" stroke="#F0C76B" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="30" cy="98" r="4" fill="#F0C76B"/><text x="38" y="106" fill="#8E9AB0" font-size="9">Origin Base</text>
+        <circle cx="110" cy="22" r="4" fill="#F0C76B"/><text x="118" y="25" fill="#EEF1F7" font-size="10">Origin Peak</text>
+        <circle cx="165" cy="62" r="4" fill="#38BDF8"/><text x="155" y="77" fill="#38BDF8" font-size="10">α صامدة</text>
+        <text x="215" y="26" fill="#22C55E" font-size="10">✓ موجة صالحة</text>
+      </svg>`;
+    }
+    if (type === 'trident_slope') {
+      return `<svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+        <rect width="320" height="118" fill="${bg}"/>
+        <line x1="160" y1="12" x2="160" y2="108" stroke="#1E2638" stroke-dasharray="3 3"/>
+        <path d="M 18 92 L 50 30 L 82 70 L 112 42 L 138 50" fill="none" stroke="#22C55E" stroke-width="2.4"/>
+        <line x1="82" y1="70" x2="138" y2="50" stroke="#F0C76B" stroke-width="2" stroke-dasharray="4 2"/>
+        <text x="34" y="108" fill="#22C55E" font-size="10">α → β صاعد قوي ✓</text>
+        <path d="M 180 92 L 210 35 L 238 72 L 268 48 L 296 76" fill="none" stroke="#EF4444" stroke-width="2"/>
+        <line x1="238" y1="72" x2="296" y2="76" stroke="#EF4444" stroke-width="1.8" stroke-dasharray="4 2"/>
+        <text x="195" y="108" fill="#EF4444" font-size="10">ميل أفقي/هابط ✕</text>
+      </svg>`;
+    }
+    if (type === 'impulse_1618') {
+      return `<svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+        <rect width="320" height="118" fill="${bg}"/>
+        <line x1="16" y1="22" x2="304" y2="22" stroke="#22C55E" stroke-width="1.2" stroke-dasharray="5 3"/>
+        <text x="20" y="17" fill="#22C55E" font-size="10">TP 161.8% / 176.4%</text>
+        <line x1="130" y1="60" x2="304" y2="60" stroke="#38BDF8" stroke-width="1.1" stroke-dasharray="3 3"/>
+        <text x="220" y="55" fill="#38BDF8" font-size="9">اختراق الدخول</text>
+        <line x1="165" y1="86" x2="265" y2="86" stroke="#EF4444" stroke-width="1.2" stroke-dasharray="4 2"/>
+        <text x="228" y="99" fill="#EF4444" font-size="9">SL تحت β</text>
+        <path d="M 24 102 L 82 52 L 122 80 L 154 60 L 182 78 L 236 22" fill="none" stroke="#F0C76B" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="200" cy="60" r="4" fill="#38BDF8"/>
+        <circle cx="236" cy="22" r="4" fill="#22C55E"/>
+      </svg>`;
+    }
+    if (type === 'spark_div') {
+      return `<svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+        <rect width="320" height="118" fill="${bg}"/>
+        <path d="M 25 56 L 90 28 L 135 44 L 205 18" fill="none" stroke="#EEF1F7" stroke-width="2"/>
+        <line x1="90" y1="28" x2="205" y2="18" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="4 2"/>
+        <text x="215" y="25" fill="#EEF1F7" font-size="10">قمة سعرية أعلى</text>
+        <rect x="75" y="72" width="14" height="32" fill="#22C55E" opacity="0.7"/>
+        <rect x="93" y="78" width="14" height="26" fill="#22C55E" opacity="0.6"/>
+        <rect x="190" y="88" width="14" height="16" fill="#F59E0B" opacity="0.8"/>
+        <line x1="82" y1="70" x2="197" y2="85" stroke="#EF4444" stroke-width="1.5"/>
+        <text x="215" y="96" fill="#F59E0B" font-size="10">ضعف MACD Spark</text>
+      </svg>`;
+    }
+    if (type === 'hurst_mtf') {
+      return `<svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+        <rect width="320" height="118" fill="${bg}"/>
+        <path d="M 20 88 Q 110 68 200 42 T 300 20" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-dasharray="6 3"/>
+        <path d="M 20 96 L 60 80 L 95 85 L 140 58 L 180 62 L 235 34 L 295 28" fill="none" stroke="#F0C76B" stroke-width="2"/>
+        <rect x="20" y="14" width="126" height="24" rx="5" fill="#121722" stroke="#22C55E"/>
+        <text x="32" y="30" fill="#22C55E" font-size="10">Hurst &gt; 0.50 + توافق H1/H4</text>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+      <rect width="320" height="118" fill="${bg}"/>
+      <rect x="18" y="36" width="84" height="44" rx="7" fill="#121722" stroke="#8E9AB0"/>
+      <text x="31" y="62" fill="#CBD5E1" font-size="11">القاعدة الأم</text>
+      <path d="M 106 58 L 134 58" stroke="#F0C76B" stroke-width="2"/><polygon points="134,53 144,58 134,63" fill="#F0C76B"/>
+      <rect x="148" y="24" width="68" height="68" rx="7" fill="rgba(167,139,250,0.14)" stroke="#A78BFA"/>
+      <text x="159" y="54" fill="#A78BFA" font-size="10">تطوير</text>
+      <text x="159" y="70" fill="#EEF1F7" font-size="10">17 طفرة</text>
+      <path d="M 220 58 L 244 58" stroke="#22C55E" stroke-width="2"/><polygon points="244,53 254,58 244,63" fill="#22C55E"/>
+      <rect x="256" y="36" width="50" height="44" rx="7" fill="rgba(34,197,94,0.13)" stroke="#22C55E"/>
+      <text x="267" y="62" fill="#22C55E" font-size="10">أفضل</text>
+    </svg>`;
+  }
+
+  function evoDiffSvg(before, after) {
+    const bR = Number(before?.netR || 0), aR = Number(after?.netR || 0);
+    const maxAbs = Math.max(5, Math.abs(bR), Math.abs(aR));
+    const bW = Math.min(115, Math.abs(bR) / maxAbs * 115);
+    const aW = Math.min(115, Math.abs(aR) / maxAbs * 115);
+    const bCol = bR >= 0 ? '#38BDF8' : '#EF4444';
+    const aCol = aR >= 0 ? '#22C55E' : '#F59E0B';
+    return `<svg viewBox="0 0 320 68" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:68px;display:block;">
+      <text x="8" y="22" fill="#8E9AB0" font-size="10">قبل:</text>
+      <rect x="44" y="12" width="${Math.max(4,bW)}" height="12" rx="3" fill="${bCol}" opacity="0.8"/>
+      <text x="${50 + Math.max(4,bW)}" y="22" fill="#CBD5E1" font-size="10">${bR>=0?'+':''}${bR.toFixed(2)}R (PF ${Number(before?.profitFactor||0).toFixed(2)})</text>
+      <text x="8" y="50" fill="#EEF1F7" font-size="10">بعد:</text>
+      <rect x="44" y="40" width="${Math.max(4,aW)}" height="12" rx="3" fill="${aCol}"/>
+      <text x="${50 + Math.max(4,aW)}" y="50" fill="${aCol}" font-size="10" font-weight="bold">${aR>=0?'+':''}${aR.toFixed(2)}R (PF ${Number(after?.profitFactor||0).toFixed(2)})</text>
+    </svg>`;
+  }
+
+  // ===== Candlestick Aggregation =====
+  function aggregateCandles(src, tf) {
+    if (!src || !src.length) return [];
+    const mult = tf === 'H1' ? 3600 : (tf === 'M15' ? 900 : 300);
+    if (mult === 300) return src.slice(-140);
+    const map = new Map();
+    for (const c of src) {
+      const bucket = Math.floor(c.ts / mult) * mult;
+      const cur = map.get(bucket);
+      if (!cur) {
+        const dt = new Date(bucket * 1000);
+        const hh = String(dt.getUTCHours()).padStart(2, '0');
+        const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+        map.set(bucket, { ts: bucket, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0, label: `${hh}:${mm}` });
+      } else {
+        cur.h = Math.max(cur.h, c.h);
+        cur.l = Math.min(cur.l, c.l);
+        cur.c = c.c;
+        cur.v += (c.v || 0);
+      }
+    }
+    return Array.from(map.values()).slice(-120);
+  }
+
+  function calcEma(arr, period) {
+    const out = [];
+    const k = 2 / (period + 1);
+    for (let i = 0; i < arr.length; i++) {
+      out.push(i === 0 ? arr[i] : arr[i] * k + out[i - 1] * (1 - k));
+    }
+    return out;
+  }
+
+  function calcAtrArr(bars, period = 14) {
+    const out = [];
+    let prev = 0;
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      const tr = i === 0 ? (b.h - b.l) : Math.max(b.h - b.l, Math.abs(b.h - bars[i-1].c), Math.abs(b.l - bars[i-1].c));
+      prev = i === 0 ? tr : prev * (1 - 1/period) + tr * (1/period);
+      out.push(prev);
+    }
+    return out;
+  }
+
+  // ===== HiDPI Candlestick + Almazov Pattern Drawing Engine =====
+  function renderCandleChart(canvasId, bars, opts = {}) {
+    const canvas = $(canvasId);
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const W = Math.round(rect.width), H = Math.round(rect.height);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#080B11';
+    ctx.fillRect(0, 0, W, H);
+
+    if (!bars || bars.length < 3) {
+      ctx.fillStyle = '#5E6A80';
+      ctx.font = '13px Tahoma, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('بانتظار وصول الشموع الحية من MT5...', W / 2, H / 2);
+      return;
+    }
+
+    const padL = 10, padR = 70, padT = 34, padB = 26;
+    const volH = Math.round((H - padT - padB) * 0.16);
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB - volH;
+    const pat = (opts.showPattern !== false && opts.pattern) ? opts.pattern : null;
+
+    let minP = Infinity, maxP = -Infinity, maxV = 1;
+    for (const b of bars) {
+      if (b.l < minP) minP = b.l;
+      if (b.h > maxP) maxP = b.h;
+      if ((b.v || 0) > maxV) maxV = b.v;
+    }
+    // Expand Y range slightly to include pattern TP/SL if reasonably close
+    if (pat) {
+      const spanBase = Math.max(maxP - minP, 1);
+      const ptsToInclude = [pat.slPrice, pat.tpPrice, pat.invalPrice, pat.entryPrice].filter((v) => Number.isFinite(v));
+      for (const lv of ptsToInclude) {
+        if (lv >= minP - spanBase * 0.9 && lv <= maxP + spanBase * 0.9) {
+          minP = Math.min(minP, lv);
+          maxP = Math.max(maxP, lv);
+        }
+      }
+    }
+    if (!Number.isFinite(minP) || !Number.isFinite(maxP)) return;
+    const padP = Math.max((maxP - minP) * 0.10, 0.5);
+    minP -= padP; maxP += padP;
+    const rangeP = Math.max(maxP - minP, 0.5);
+
+    const step = plotW / bars.length;
+    const bodyW = Math.max(2, Math.min(11, step * 0.66));
+    const xOf = (i) => padL + i * step + step * 0.5;
+    const yOf = (p) => padT + ((maxP - p) / rangeP) * plotH;
+
+    // Grid
+    ctx.strokeStyle = 'rgba(30,38,56,0.65)';
+    ctx.lineWidth = 1;
+    ctx.font = '10px Consolas, monospace';
+    ctx.fillStyle = '#6B778F';
+    ctx.textAlign = 'left';
+    for (let g = 0; g <= 5; g++) {
+      const py = padT + (plotH / 5) * g;
+      const pv = maxP - (rangeP / 5) * g;
+      ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(W - padR, py); ctx.stroke();
+      ctx.fillText(pv.toFixed(2), W - padR + 6, py + 3);
+    }
+
+    // Optional ATR volatility band on Thinking chart
+    const closes = bars.map((b) => b.c);
+    const ema20 = calcEma(closes, 20);
+    const ema50 = calcEma(closes, 50);
+    if (opts.showAtrBand) {
+      const atr = calcAtrArr(bars, 14);
+      ctx.fillStyle = 'rgba(56,189,248,0.08)';
+      ctx.beginPath();
+      for (let i = 0; i < bars.length; i++) {
+        const y = yOf(ema20[i] + atr[i] * 1.4);
+        if (i === 0) ctx.moveTo(xOf(i), y); else ctx.lineTo(xOf(i), y);
+      }
+      for (let i = bars.length - 1; i >= 0; i--) {
+        ctx.lineTo(xOf(i), yOf(ema20[i] - atr[i] * 1.4));
+      }
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Volume bars
+    const volTop = padT + plotH + 4;
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      const vh = ((b.v || 0) / maxV) * volH;
+      ctx.fillStyle = b.c >= b.o ? 'rgba(34,197,94,0.22)' : 'rgba(239,68,68,0.22)';
+      ctx.fillRect(xOf(i) - bodyW / 2, volTop + (volH - vh), bodyW, Math.max(1, vh));
+    }
+
+    // Candlesticks
+    for (let i = 0; i < bars.length; i++) {
+      const b = bars[i];
+      const bull = b.c >= b.o;
+      const col = bull ? '#22C55E' : '#EF4444';
+      const x = xOf(i);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(x, yOf(b.h)); ctx.lineTo(x, yOf(b.l)); ctx.stroke();
+      const y1 = yOf(Math.max(b.o, b.c));
+      const y2 = yOf(Math.min(b.o, b.c));
+      ctx.fillStyle = col;
+      ctx.fillRect(x - bodyW / 2, y1, bodyW, Math.max(1.5, y2 - y1));
+    }
+
+    // EMA20 & EMA50
+    const drawLine = (arr, color) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        if (i === 0) ctx.moveTo(xOf(i), yOf(arr[i])); else ctx.lineTo(xOf(i), yOf(arr[i]));
+      }
+      ctx.stroke();
+    };
+    drawLine(ema20, '#D4A645');
+    drawLine(ema50, '#38BDF8');
+
+    // Time labels
+    ctx.fillStyle = '#5E6A80'; ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center';
+    const labelStep = Math.max(1, Math.floor(bars.length / 7));
+    for (let i = 0; i < bars.length; i += labelStep) {
+      ctx.fillText(bars[i].label || '', xOf(i), H - 8);
+    }
+
+    // Live Price Dashed Line
+    const lastPx = bars[bars.length - 1].c;
+    const lpY = Math.max(padT, Math.min(padT + plotH, yOf(lastPx)));
+    ctx.strokeStyle = 'rgba(240,199,107,0.75)';
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(padL, lpY); ctx.lineTo(W - padR, lpY); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#D4A645';
+    ctx.fillRect(W - padR + 2, lpY - 8, 64, 16);
+    ctx.fillStyle = '#07090D';
+    ctx.font = 'bold 10px Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(lastPx.toFixed(2), W - padR + 6, lpY + 3);
+
+    // ===== Draw Almazov Fractal Pattern Overlay =====
+    if (pat && pat.points) {
+      const findIdxByTs = (ts) => {
+        if (!ts) return -1;
+        let best = -1, bestDiff = Infinity;
+        for (let i = 0; i < bars.length; i++) {
+          const d = Math.abs(bars[i].ts - ts);
+          if (d < bestDiff) { bestDiff = d; best = i; }
+        }
+        return bestDiff <= 7200 ? best : -1;
+      };
+      const ptsOrder = [
+        ['originBase', 'Base'],
+        ['originPeak', 'Peak'],
+        ['alpha', 'α'],
+        ['tridentPeak', 'Trident'],
+        ['beta', 'β'],
+      ];
+      const coords = [];
+      for (const [k, lbl] of ptsOrder) {
+        const pt = pat.points[k];
+        if (!pt) continue;
+        const ci = findIdxByTs(pt.ts);
+        if (ci >= 0) coords.push({ x: xOf(ci), y: yOf(pt.price), price: pt.price, lbl, key: k });
+      }
+
+      // Draw levels (23.6% invalidation, Entry, SL, TP161.8, TP176.4, optional Trail SL)
+      const drawLevel = (price, label, color, dash = [5, 3]) => {
+        if (!Number.isFinite(price)) return;
+        const y = yOf(price);
+        if (y < padT - 6 || y > padT + plotH + 6) return;
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = 1.25; ctx.setLineDash(dash);
+        const startX = coords.length ? Math.max(padL, coords[0].x) : padL;
+        ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(7,9,13,0.88)';
+        ctx.fillRect(padL + 6, y - 9, 134, 15);
+        ctx.fillStyle = color;
+        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${label}: ${price.toFixed(2)}`, padL + 10, y + 2);
+        ctx.restore();
+      };
+      drawLevel(pat.invalPrice, '23.6% INV', '#EF4444', [3, 4]);
+      drawLevel(pat.slPrice, 'SL', '#F87171', [6, 3]);
+      drawLevel(pat.entryPrice, pat.side === 'BUY' ? 'BUY' : 'SELL', '#38BDF8', [2, 2]);
+      drawLevel(pat.tpPrice, 'TP 161.8%', '#22C55E', [6, 3]);
+      if (pat.tp176Price) drawLevel(pat.tp176Price, 'TP 176.4%', '#A78BFA', [3, 4]);
+      if (opts.trailSl && opts.trailSl > 0) drawLevel(opts.trailSl, 'TRAIL SL', '#F0C76B', [4, 2]);
+
+      // Connect Origin -> Peak -> Alpha -> Trident -> Beta polyline
+      if (coords.length >= 2) {
+        ctx.save();
+        ctx.strokeStyle = pat.side === 'BUY' ? 'rgba(240,199,107,0.95)' : 'rgba(251,146,60,0.95)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        coords.forEach((c, i) => { if (i === 0) ctx.moveTo(c.x, c.y); else ctx.lineTo(c.x, c.y); });
+        ctx.stroke();
+
+        // Highlight α -> β slope line
+        const aPt = coords.find((c) => c.key === 'alpha');
+        const bPt = coords.find((c) => c.key === 'beta');
+        if (aPt && bPt) {
+          ctx.strokeStyle = '#38BDF8';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 2]);
+          ctx.beginPath(); ctx.moveTo(aPt.x, aPt.y); ctx.lineTo(bPt.x, bPt.y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Vertices + labels
+        for (const c of coords) {
+          ctx.fillStyle = c.key === 'alpha' || c.key === 'beta' ? '#38BDF8' : '#F0C76B';
+          ctx.beginPath(); ctx.arc(c.x, c.y, 4.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#07090D'; ctx.lineWidth = 1.2; ctx.stroke();
+          const dy = (c.key === 'originPeak' || c.key === 'tridentPeak') ? -9 : 13;
+          ctx.fillStyle = '#EEF1F7';
+          ctx.font = 'bold 10px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(c.lbl, c.x, Math.max(padT + 10, Math.min(padT + plotH - 4, c.y + dy)));
+        }
+        ctx.restore();
+      }
+    }
+
+    // Crosshair hover
+    const hv = state.hover[opts.hoverKey];
+    if (hv && hv.idx >= 0 && hv.idx < bars.length) {
+      const cx = xOf(hv.idx);
+      const b = bars[hv.idx];
+      ctx.strokeStyle = 'rgba(142,154,176,0.45)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
+      ctx.setLineDash([]);
+      const hud = $(opts.ohlcId);
+      if (hud) hud.textContent = `${b.label} | O:${b.o.toFixed(2)} H:${b.h.toFixed(2)} L:${b.l.toFixed(2)} C:${b.c.toFixed(2)}`;
+    }
+  }
+
+  function wireCanvasHover(canvasId, key, getBars, drawFn) {
+    const c = $(canvasId);
+    if (!c) return;
+    c.addEventListener('mousemove', (e) => {
+      const rect = c.getBoundingClientRect();
+      const bars = getBars();
+      if (!bars.length) return;
+      const rel = (e.clientX - rect.left - 10) / Math.max(1, rect.width - 80);
+      const idx = Math.max(0, Math.min(bars.length - 1, Math.floor(rel * bars.length)));
+      state.hover[key] = { idx };
+      drawFn();
+    });
+    c.addEventListener('mouseleave', () => { state.hover[key] = null; drawFn(); });
+  }
+
+  function describePatternPill(el, pat, fallback) {
+    if (!el) return;
+    if (!pat) {
+      el.className = 'pattern-pill';
+      el.textContent = fallback || 'لا يوجد نموذج ألمازوف نشط حالياً';
+      return;
+    }
+    const dirAr = pat.side === 'BUY' ? 'شراء' : 'بيع';
+    const stAr = pat.state === 'PENDING' ? 'قيد التشكل' : 'مؤكد';
+    el.className = 'pattern-pill ' + (pat.side === 'BUY' ? 'buy' : 'sell');
+    el.textContent = `${dirAr} (${stAr}) · α→β: ${fmt(pat.abSlope, 2)} · هدف ${fmt(pat.tpPrice, 2)}`;
+  }
+
+  // ===== Renderers =====
+  function renderTopbar() {
+    const t = state.telemetry;
+    const connected = t && (Date.now() - (state.lastTickAtMs || t.lastHeartbeatMs || 0)) < 45000;
+    $('dot-bridge').className = 'dot ' + (connected ? 'ok' : 'bad');
+    $('lbl-bridge').textContent = connected ? (t.accountMode === 'DEMO' ? 'متصل (تجريبي)' : 'متصل') : 'غير متصل';
+
+    const n = state.news;
+    const nDot = $('dot-news');
+    if (!n) { nDot.className = 'dot'; $('lbl-news').textContent = 'فحص...'; }
+    else if (n.blocked) { nDot.className = 'dot bad'; $('lbl-news').textContent = n.reasonCode === 'HOLIDAY_PAUSE' ? 'عطلة رسمية' : 'توقف خبر قوي'; }
+    else if (n.reasonCode === 'HOLIDAY_CAUTION') { nDot.className = 'dot warn'; $('lbl-news').textContent = 'سيولة ضعيفة'; }
+    else { nDot.className = 'dot ok'; $('lbl-news').textContent = 'آمن للتداول'; }
+
+    const champ = state.models?.champion;
+    $('lbl-champ').textContent = champ ? champ.versionId : 'SHADOW_ONLY';
+    $('lbl-bars').textContent = fmtInt(state.backfill?.syncedBars || 0);
+    $('badge-shadow').textContent = String((state.models?.challengers || []).length);
+    $('badge-lib').textContent = String((state.rulesLibrary || []).length);
+    const highCnt = ((state.news?.todayEvents) || []).filter((e) => e.impact === 'High').length;
+    $('badge-news').textContent = String(highCnt);
+    $('badge-news').className = 'tab-badge' + (highCnt > 0 ? ' red' : '');
+  }
+
+  function renderLiveTab() {
+    // News Banner
+    const n = state.news;
+    const bn = $('live-news-banner');
+    if (n) {
+      bn.className = 'banner ' + (n.blocked ? 'danger' : (n.reasonCode === 'HOLIDAY_CAUTION' ? 'warn' : 'clear'));
+      $('banner-news-dot').className = 'dot ' + (n.blocked ? 'bad' : (n.reasonCode === 'HOLIDAY_CAUTION' ? 'warn' : 'ok'));
+      $('banner-news-text').textContent = n.reasonAr;
+      $('banner-news-next').textContent = n.nextHighNews
+        ? `الخبر القوي القادم: ${n.nextHighNews.titleAr} بعد ${n.nextHighNews.minutesAway} د (${n.nextHighNews.timeUtc} UTC)`
+        : '';
+    }
+
+    // Backfill bar
+    const bf = state.backfill;
+    if (bf && bf.status === 'syncing') {
+      $('backfill-card').style.display = 'block';
+      const pct = Math.min(100, Math.round((bf.syncedBars / Math.max(1, bf.targetBars || 500000)) * 100));
+      $('bf-label').textContent = `${fmtInt(bf.syncedBars)} / ${fmtInt(bf.targetBars || 500000)} (${pct}%)`;
+      $('bf-fill').style.width = pct + '%';
+    } else {
+      $('backfill-card').style.display = 'none';
+    }
+
+    // Quote & MT5
+    const t = state.telemetry;
+    if (t) {
+      $('lbl-symbol').textContent = t.symbol || 'XAUUSD';
+      $('q-bid').textContent = t.bid > 0 ? fmt(t.bid, 2) : '--';
+      $('q-ask').textContent = t.ask > 0 ? '/ ' + fmt(t.ask, 2) : '/ --';
+      $('q-spread').textContent = t.spreadPts ?? '--';
+      $('mt5-eq').textContent = '$' + fmt(t.equity || 0, 2);
+      const dr = Number(t.dailyNetR || 0);
+      $('mt5-day-r').textContent = (dr >= 0 ? '+' : '') + fmt(dr, 2) + 'R';
+      $('mt5-day-r').style.color = dr > 0 ? '#22C55E' : (dr < 0 ? '#EF4444' : '#EEF1F7');
+      $('mt5-day-tr').textContent = t.dailyTrades || 0;
+      $('mt5-mode').textContent = t.accountMode || 'DEMO';
+    }
+
+    const cp = state.capitalPlan;
+    if (cp) {
+      $('cap-mini-risk').textContent = fmt(cp.riskPct, 2) + '%';
+      $('cap-mini-lot').textContent = `(${fmt(cp.estimatedLots, 2)} lot)`;
+      $('cap-mini-usd').textContent = '$' + fmtInt(cp.allocatedCapitalUsd);
+      $('cap-mini-lock').textContent = '+' + fmt(cp.trailPlan?.lockTriggerR || 1, 2) + 'R';
+    }
+
+    const pat = state.patterns?.champion || null;
+    if (pat) {
+      $('champ-pat-status').textContent = (pat.side === 'BUY' ? 'شراء ألمازوف ' : 'بيع ألمازوف ') + (pat.state === 'PENDING' ? '(يتشكّل)' : '(مؤكد)');
+      $('champ-pat-status').className = 'kpi-val sm ' + (pat.side === 'BUY' ? 'green' : 'red');
+      $('champ-pat-meta').textContent = `دخول: ${fmt(pat.entryPrice, 2)} · SL: ${fmt(pat.slPrice, 2)} · TP: ${fmt(pat.tpPrice, 2)}`;
+    } else {
+      $('champ-pat-status').textContent = 'جارٍ المسح...';
+      $('champ-pat-status').className = 'kpi-val sm';
+      $('champ-pat-meta').textContent = 'بانتظار تشكل موجة تأسيسية وترايدنت صالحة.';
+    }
+
+    drawLiveChart();
+
+    // Open positions
+    $('open-pos-cnt').textContent = state.openPositions.length;
+    if (!state.openPositions.length) {
+      $('open-pos-wrap').innerHTML = '<div class="empty">لا توجد صفقات مفتوحة حالياً.</div>';
+    } else {
+      $('open-pos-wrap').innerHTML = `<table><thead><tr><th>التذكرة</th><th>الاتجاه</th><th>اللوت</th><th>الدخول</th><th>SL</th><th>TP</th><th>الربح</th></tr></thead><tbody>` +
+        state.openPositions.map((p) => {
+          const pnl = Number(p.profitUsd || 0);
+          return `<tr><td class="ltr">${esc(p.ticket)}</td><td><span class="tag ${p.side==='BUY'?'green':'red'}">${esc(p.side)}</span></td><td class="ltr">${fmt(p.lots,2)}</td><td class="ltr">${fmt(p.openPrice,2)}</td><td class="ltr">${fmt(p.sl,2)}</td><td class="ltr">${fmt(p.tp,2)}</td><td class="ltr" style="color:${pnl>=0?'#22C55E':'#EF4444'};font-weight:700;">${pnl>=0?'+':''}$${fmt(pnl,2)}</td></tr>`;
+        }).join('') + `</tbody></table>`;
+    }
+
+    // Closed trades
+    $('closed-tr-cnt').textContent = state.closedTrades.length;
+    if (!state.closedTrades.length) {
+      $('closed-tr-wrap').innerHTML = '<div class="empty">لا توجد صفقات مغلقة بعد.</div>';
+    } else {
+      $('closed-tr-wrap').innerHTML = `<table><thead><tr><th>التذكرة</th><th>الاتجاه</th><th>اللوت</th><th>الإغلاق</th><th>الصافي</th><th>R</th></tr></thead><tbody>` +
+        state.closedTrades.slice(0, 12).map((p) => {
+          const pnl = Number(p.pnlUsd || 0), nr = Number(p.netR || 0);
+          return `<tr><td class="ltr">${esc(p.ticket)}</td><td><span class="tag ${p.side==='BUY'?'green':'red'}">${esc(p.side)}</span></td><td class="ltr">${fmt(p.lots,2)}</td><td class="ltr">${fmt(p.closePrice,2)}</td><td class="ltr" style="color:${pnl>=0?'#22C55E':'#EF4444'};">${pnl>=0?'+':''}$${fmt(pnl,2)}</td><td class="ltr" style="color:${nr>=0?'#22C55E':'#EF4444'};">${nr>=0?'+':''}${fmt(nr,2)}R</td></tr>`;
+        }).join('') + `</tbody></table>`;
+    }
+  }
+
+  function drawLiveChart() {
+    if (state.tab !== 'live') return;
+    const bars = aggregateCandles(state.candles, state.liveTf);
+    const pat = state.patterns?.champion || null;
+    describePatternPill($('hud-live-pat'), pat);
+    renderCandleChart('canvas-live', bars, { hoverKey: 'live', ohlcId: 'hud-live-ohlc', showPattern: state.showPattern, pattern: pat });
+  }
+
+  function renderEvolveTab() {
+    const ts = state.trainingStatus || {};
+    $('btn-train').disabled = !!ts.isTraining;
+    $('btn-train').textContent = ts.isTraining ? 'جارٍ التطوير...' : 'ابدأ دورة تطوير ذاتي الآن';
+    $('train-pct').textContent = (ts.progressPct || 0) + '%';
+    $('train-fill').style.width = (ts.progressPct || 0) + '%';
+    $('train-label').textContent = ts.lastError ? ('خطأ: ' + ts.lastError) : (ts.progressLabel || 'جاهز للتطوير — يتم أخذ نسخة احتياطية تلقائية قبل كل تدريب.');
+
+    const sc = state.schedule;
+    if (sc) $('lbl-sched').textContent = sc.dueNow ? 'مستحق الآن' : `بعد ${sc.nextDueInHours} ساعة`;
+
+    const steps = ts.steps || [];
+    $('steps-cnt').textContent = steps.length + ' خطوة';
+    if (!steps.length) {
+      $('train-steps').innerHTML = '<div class="empty">ابدأ دورة تطوير لرؤية خطوات التفكير المباشر للذكاء.</div>';
+    } else {
+      $('train-steps').innerHTML = [...steps].reverse().map((s) =>
+        `<div class="step-item"><div class="step-item-head"><span>${esc(s.title)}</span><span class="ltr small muted">${esc(s.ts||'')} · ${s.pct}%</span></div>${s.detail?`<div class="step-item-det">${esc(s.detail)}</div>`:''}</div>`
+      ).join('');
+    }
+
+    // Latest model WF + top features
+    const latest = state.models?.challengers?.[0] || state.models?.champion;
+    if (latest?.summary?.wfFolds?.length) {
+      $('wf-badge').textContent = `${latest.summary.wfGreenFolds}/${latest.summary.wfTotalFolds} مراحل رابحة`;
+      $('wf-badge').className = 'tag ' + (latest.summary.wfGreenFolds >= 2 ? 'green' : 'amber');
+      $('wf-folds-wrap').innerHTML = latest.summary.wfFolds.map((f) => {
+        const nr = Number(f.netR || 0);
+        return `<div class="kpi"><div class="kpi-label">المرحلة ${f.fold}</div><div class="kpi-val sm ${nr>=0?'green':'red'} ltr">${nr>=0?'+':''}${fmt(nr,2)}R</div><div class="kpi-hint ltr">${esc(f.range)}</div><div class="kpi-hint">${f.trades} صفقة · فوز ${fmt(f.winRatePct,1)}% · PF ${fmt(f.profitFactor,2)}</div></div>`;
+      }).join('');
+    } else {
+      $('wf-folds-wrap').innerHTML = '<div class="empty" style="grid-column:1/-1;">بانتظار أول دورة تطوير.</div>';
+    }
+
+    const feats = latest?.summary?.topFeatures || [];
+    if (feats.length) {
+      const mx = Math.max(1, ...feats.map((f) => Number(f.importance || f.score || 0)));
+      $('features-wrap').innerHTML = feats.slice(0, 8).map((f) => {
+        const val = Number(f.importance || f.score || 0);
+        return `<div class="feat-row"><span class="ltr small">${esc(f.feature || f.name)}</span><div class="feat-track"><div class="feat-fill" style="width:${Math.round(val/mx*100)}%"></div></div><span class="ltr small muted">${fmt(val,1)}</span></div>`;
+      }).join('');
+    } else {
+      $('features-wrap').innerHTML = '<div class="empty">ستظهر الأوزان بعد أول دورة تدريب.</div>';
+    }
+
+    // Evolution timeline cards
+    const evos = state.evolutionLog || [];
+    $('evo-cnt').textContent = evos.length + ' تطور';
+    if (!evos.length) {
+      $('evo-log-wrap').innerHTML = '<div class="empty" style="grid-column:1/-1;">لم يتم تسجيل أي تطوير بعد — اضغط "ابدأ دورة تطوير ذاتي الآن".</div>';
+    } else {
+      $('evo-log-wrap').innerHTML = evos.map((ev) => {
+        const changes = (ev.changes || []).map((ch) => `<li>${esc(ch)}</li>`).join('') || '<li>تم التحقق من ثبات القواعد الحالية دون تعديل جوهري.</li>';
+        return `<div class="evo-card">
+          <div class="between"><span class="tag purple ltr">${esc(ev.versionId)}</span><span class="small muted ltr">${esc((ev.createdAt||'').slice(0,16).replace('T',' '))}</span></div>
+          <div style="font-weight:600;font-size:12px;">${esc(ev.summaryAr)}</div>
+          <div class="evo-diff-box">${evoDiffSvg(ev.before, ev.after)}</div>
+          <ul class="diff-list">${changes}</ul>
+        </div>`;
+      }).join('');
+    }
+
+    drawThinkChart();
+  }
+
+  function drawThinkChart() {
+    if (state.tab !== 'evolve') return;
+    const bars = state.candles.slice(-110);
+    const pat = state.patterns?.champion || null;
+    describePatternPill($('hud-think-pat'), pat, 'تحليل ATR + بنية ألمازوف');
+    renderCandleChart('canvas-think', bars, { hoverKey: 'think', ohlcId: 'hud-think-ohlc', showPattern: true, showAtrBand: true, pattern: pat });
+  }
+
+  function renderShadowTab() {
+    const chs = state.models?.challengers || [];
+    const sel = $('sel-challenger');
+    if (chs.length && !chs.find((c) => c.versionId === state.selectedChallenger)) {
+      state.selectedChallenger = chs[0].versionId;
+    }
+    sel.innerHTML = chs.length
+      ? chs.map((c) => `<option value="${esc(c.versionId)}" ${c.versionId===state.selectedChallenger?'selected':''}>${esc(c.versionId)} — ${esc(c.readiness?.labelAr||'')}</option>`).join('')
+      : `<option value="">لا توجد نماذج منافسة حالياً</option>`;
+
+    const cur = chs.find((c) => c.versionId === state.selectedChallenger) || null;
+    const champ = state.models?.champion || null;
+
+    if (!cur) {
+      $('shadow-compare-wrap').innerHTML = '<div class="empty">لا توجد نماذج منافسة قيد الاختبار الافتراضي — شغّل دورة تطوير ذاتي لإنتاج منافس جديد.</div>';
+    } else {
+      const st = cur.shadowStats || {};
+      const oos = cur.summary?.oosMetrics || {};
+      const cs = champ?.shadowStats || {};
+      const co = champ?.summary?.oosMetrics || {};
+      const rd = cur.readiness || {};
+      const confirmHtml = state.pendingApprove === cur.versionId
+        ? `<div class="confirm-bar"><span class="small">هل أنت متأكد من ترقية <strong class="ltr">${esc(cur.versionId)}</strong> ليصبح البطل النشط؟ (سيُحفظ البطل الحالي في الأرشيف وتُؤخذ نسخة احتياطية تلقائية)</span><div class="row"><button class="btn green sm" data-approve-confirm="${esc(cur.versionId)}">نعم، اعتمد الآن</button><button class="btn sm" id="btn-cancel-approve">إلغاء</button></div></div>`
+        : '';
+      $('shadow-compare-wrap').innerHTML = `
+        <div class="between mb12">
+          <div>
+            <strong class="ltr">${esc(cur.versionId)}</strong>
+            <span class="tag ${rd.isReady?'green':'amber'}" style="margin-right:6px;">${esc(rd.labelAr||'قيد الاختبار')}</span>
+            <div class="small muted mt12" style="margin-top:3px;">التطوير: ${esc(cur.summary?.evolutionLabel || 'نموذج ألمازوف')}</div>
+          </div>
+          <div class="row">
+            <button class="btn green sm" data-approve="${esc(cur.versionId)}">اعتماد كبطل جديد</button>
+            <button class="btn red sm" data-reject="${esc(cur.versionId)}">رفض</button>
+          </div>
+        </div>
+        <div class="mb12"><div class="between small" style="margin-bottom:4px;"><span>تقدّم الاختبار الافتراضي (${st.trades||0}/${rd.minTrades||20})</span><span class="mono">${rd.progressPct||0}%</span></div><div class="prog"><div class="prog-fill ${rd.isReady?'green':''}" style="width:${rd.progressPct||0}%"></div></div></div>
+        <div class="tbl-wrap"><table><thead><tr><th>المؤشر</th><th>المنافس (الظل الحي)</th><th>المنافس (OOS)</th><th>البطل (الظل)</th><th>البطل (OOS)</th></tr></thead><tbody>
+          <tr><td>عدد الصفقات</td><td class="ltr">${st.trades||0}</td><td class="ltr">${oos.trades||0}</td><td class="ltr">${champ?(cs.trades||0):'--'}</td><td class="ltr">${champ?(co.trades||0):'--'}</td></tr>
+          <tr><td>صافي النتيجة (R)</td><td class="ltr" style="color:${(st.netR||0)>=0?'#22C55E':'#EF4444'};">${fmt(st.netR||0,2)}R</td><td class="ltr">${fmt(oos.netR||0,2)}R</td><td class="ltr">${champ?fmt(cs.netR||0,2)+'R':'--'}</td><td class="ltr">${champ?fmt(co.netR||0,2)+'R':'--'}</td></tr>
+          <tr><td>نسبة الفوز</td><td class="ltr">${fmt(st.winRatePct||0,1)}%</td><td class="ltr">${fmt(oos.winRatePct||0,1)}%</td><td class="ltr">${champ?fmt(cs.winRatePct||0,1)+'%':'--'}</td><td class="ltr">${champ?fmt(co.winRatePct||0,1)+'%':'--'}</td></tr>
+          <tr><td>معامل الربح (PF)</td><td class="ltr">${fmt(st.profitFactor||0,2)}</td><td class="ltr">${fmt(oos.profitFactor||0,2)}</td><td class="ltr">${champ?fmt(cs.profitFactor||0,2):'--'}</td><td class="ltr">${champ?fmt(co.profitFactor||0,2):'--'}</td></tr>
+        </tbody></table></div>${confirmHtml}`;
+
+      const ab = $('shadow-compare-wrap').querySelector('[data-approve]');
+      if (ab) ab.onclick = () => { state.pendingApprove = cur.versionId; renderShadowTab(); };
+      const ac = $('shadow-compare-wrap').querySelector('[data-approve-confirm]');
+      if (ac) ac.onclick = async () => {
+        try { await api('/api/models/approve/' + encodeURIComponent(cur.versionId), { method: 'POST' }); state.pendingApprove = ''; toast('تم اعتماد البطل الجديد بنجاح (مع حفظ نسخة احتياطية).'); }
+        catch (e) { toast(e.message, 'err'); }
+      };
+      const cc = $('btn-cancel-approve');
+      if (cc) cc.onclick = () => { state.pendingApprove = ''; renderShadowTab(); };
+      const rb = $('shadow-compare-wrap').querySelector('[data-reject]');
+      if (rb) rb.onclick = async () => {
+        try { await api('/api/models/reject/' + encodeURIComponent(cur.versionId), { method: 'POST' }); toast('تم رفض المنافس ونقله للأرشيف.'); }
+        catch (e) { toast(e.message, 'err'); }
+      };
+    }
+
+    // Shadow trades log
+    const shT = state.shadowTrades || [];
+    $('sh-trades-cnt').textContent = shT.length;
+    if (!shT.length) $('sh-trades-wrap').innerHTML = '<div class="empty">لا توجد صفقات افتراضية مغلقة بعد.</div>';
+    else {
+      $('sh-trades-wrap').innerHTML = `<table><thead><tr><th>النموذج</th><th>الاتجاه</th><th>الدخول</th><th>الخروج</th><th>السبب</th><th>R</th></tr></thead><tbody>` +
+        shT.slice(0, 20).map((r) => `<tr><td class="ltr small">${esc((r.version_id||'').slice(-10))}</td><td><span class="tag ${r.side==='BUY'?'green':'red'}">${esc(r.side)}</span></td><td class="ltr">${fmt(r.entry_price,2)}</td><td class="ltr">${fmt(r.exit_price,2)}</td><td><span class="tag gray">${esc(r.outcome)}</span></td><td class="ltr" style="color:${r.net_r>=0?'#22C55E':'#EF4444'};">${r.net_r>=0?'+':''}${fmt(r.net_r,2)}R</td></tr>`).join('') + `</tbody></table>`;
+    }
+
+    // Archived / Rejected / Champion summary
+    const arch = [...(champ ? [champ] : []), ...(state.models?.archived || []), ...(state.models?.rejected || [])];
+    $('arch-cnt').textContent = arch.length;
+    if (!arch.length) $('arch-wrap').innerHTML = '<div class="empty">لا توجد نسخ محفوظة بعد.</div>';
+    else {
+      $('arch-wrap').innerHTML = `<table><thead><tr><th>الإصدار</th><th>الحالة</th><th>OOS</th><th>PF</th><th>WF</th></tr></thead><tbody>` +
+        arch.map((v) => {
+          const roleMap = { champion:['بطل نشط','green'], archived:['مؤرشف','gray'], rejected:['مرفوض','red'] };
+          const [rl, rc] = roleMap[v.role] || [v.role, 'gray'];
+          return `<tr><td class="ltr small">${esc(v.versionId)}</td><td><span class="tag ${rc}">${rl}</span></td><td class="ltr">${fmt(v.summary?.oosMetrics?.netR||0,2)}R</td><td class="ltr">${fmt(v.summary?.oosMetrics?.profitFactor||0,2)}</td><td class="ltr">${v.summary?.wfGreenFolds||0}/${v.summary?.wfTotalFolds||3}</td></tr>`;
+        }).join('') + `</tbody></table>`;
+    }
+
+    drawShadowChart();
+  }
+
+  function drawShadowChart() {
+    if (state.tab !== 'shadow') return;
+    const chs = state.models?.challengers || [];
+    const cur = chs.find((c) => c.versionId === state.selectedChallenger) || null;
+    let pat = cur ? (state.patterns?.shadow?.[cur.versionId] || cur.pattern || null) : null;
+    let trailSl = 0;
+    if (cur?.openShadowPos) {
+      trailSl = Number(cur.openShadowPos.trail_sl || 0);
+      if (!pat && cur.openShadowPos.pattern_json) {
+        try { pat = JSON.parse(cur.openShadowPos.pattern_json); } catch (_) {}
+      }
+    }
+    describePatternPill($('hud-shadow-pat'), pat, cur ? 'لا توجد إشارة ألمازوف حالية للمنافس' : 'اختر منافساً لعرض نموذجه');
+    renderCandleChart('canvas-shadow', state.candles.slice(-120), { hoverKey: 'shadow', ohlcId: 'hud-shadow-ohlc', showPattern: true, pattern: pat, trailSl });
+  }
+
+  function renderLibraryTab() {
+    const items = (state.rulesLibrary || []).filter((r) => state.libFilter === 'all' || r.source === state.libFilter);
+    if (!items.length) {
+      $('library-grid').innerHTML = '<div class="empty" style="grid-column:1/-1;">لا توجد قواعد مطابقة لهذا التصنيف بعد.</div>';
+      return;
+    }
+    $('library-grid').innerHTML = items.map((r) => {
+      const pHtml = Object.entries(r.params || {}).slice(0, 6).map(([k, v]) => `<span class="param-kv">${esc(k)}: ${esc(v)}</span>`).join('');
+      const badge = r.source === 'book' ? '<span class="tag gold">قاعدة الكتاب</span>' : '<span class="tag purple">تطوير الذكاء</span>';
+      return `<div class="lib-card ${r.source === 'book' ? 'book' : 'evolved'}">
+        <div class="between">${badge}<span class="small muted">${esc(r.category || '')}</span></div>
+        <div style="font-weight:700;font-size:13px;">${esc(r.title)}</div>
+        <div class="svg-frame">${ruleDiagramSvg(r.diagramType)}</div>
+        <p class="small muted" style="line-height:1.6;">${esc(r.description)}</p>
+        <div class="small" style="color:var(--gold-hi);font-weight:600;">${esc(r.statsText || '')}</div>
+        <div class="params-row">${pHtml}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderCapitalTab() {
+    const cp = state.capitalPlan;
+    if (!cp) return;
+    if (document.activeElement !== $('inp-capital')) $('inp-capital').value = cp.allocatedCapitalUsd;
+    $('cap-risk-pct').textContent = fmt(cp.riskPct, 2) + '%';
+    $('cap-risk-usd').textContent = '$' + fmt(cp.riskUsd, 2);
+    $('cap-est-lots').textContent = fmt(cp.estimatedLots, 2);
+    $('cap-sl-ref').textContent = '$' + fmt(cp.slDistPrice || 3.5, 2);
+    $('cap-day-loss').textContent = '-$' + fmt(cp.maxDailyLossUsd || cp.riskUsd * 3, 2);
+    $('cap-dd').textContent = fmt(cp.drawdownPct || 0, 1) + '%';
+    const convMap = { high: 'عالية', medium: 'متوسطة', low: 'تحفظية' };
+    $('cap-conviction').textContent = 'قناعة الذكاء: ' + (convMap[cp.conviction] || 'تحفظية');
+    $('cap-reason-ar').textContent = cp.reasonAr || '';
+
+    const tp = cp.trailPlan || {};
+    $('tr-lock-trig').textContent = '+' + fmt(tp.lockTriggerR || 1, 2) + 'R';
+    $('tr-lock-off').textContent = fmt(tp.lockOffsetR || 0.15, 2) + 'R';
+    $('tr-act').textContent = '+' + fmt(tp.trailActivateR || 1.35, 2) + 'R';
+    $('tr-mult').textContent = fmt(tp.trailAtrMult || 1.4, 2);
+    $('tr-mfe').textContent = tp.avgMfeR ? ('+' + fmt(tp.avgMfeR, 2) + 'R') : '--';
+    $('tr-mae').textContent = tp.avgMaeR ? (fmt(tp.avgMaeR, 2) + 'R') : '--';
+    $('tr-note-ar').textContent = tp.noteAr || '';
+  }
+
+  function renderNewsTab() {
+    const n = state.news;
+    if (!n) return;
+    $('news-shield-box').className = 'banner ' + (n.blocked ? 'danger' : (n.reasonCode === 'HOLIDAY_CAUTION' ? 'warn' : 'clear'));
+    $('ns-dot').className = 'dot ' + (n.blocked ? 'bad' : (n.reasonCode === 'HOLIDAY_CAUTION' ? 'warn' : 'ok'));
+    $('ns-text').textContent = n.reasonAr;
+    const srcMap = { faireconomy_live: 'بث تقويم مباشر', manual_csv: 'ملف CSV يدوي', cache: 'ذاكرة محلية', offline: 'عطلات مدمجة فقط' };
+    $('ns-source').textContent = srcMap[n.source] || n.source;
+    if (document.activeElement !== $('inp-news-before')) $('inp-news-before').value = n.beforeMin ?? 5;
+    if (document.activeElement !== $('inp-news-after')) $('inp-news-after').value = n.afterMin ?? 5;
+
+    const list = (n.upcomingEvents || []);
+    if (!list.length) {
+      $('news-table-wrap').innerHTML = `<div class="empty">${esc(n.lastError || 'لا توجد أحداث اقتصادية حالياً — اضغط "تحديث الأخبار الآن".')}</div>`;
+    } else {
+      $('news-table-wrap').innerHTML = `<table><thead><tr><th>التاريخ والوقت (UTC)</th><th>العملة</th><th>القوة</th><th>الخبر والتأثير على الذهب</th><th>المتوقع</th></tr></thead><tbody>` +
+        list.map((e) => {
+          const impMap = { High: ['قوي', 'red'], Medium: ['متوسط', 'amber'], Low: ['منخفض', 'gray'], Holiday: ['عطلة', 'purple'] };
+          const [il, ic] = impMap[e.impact] || [e.impact, 'gray'];
+          return `<tr><td class="ltr small" style="white-space:nowrap;">${esc(e.date)} ${esc(e.timeUtc)}</td><td><span class="tag blue ltr">${esc(e.currency)}</span></td><td><span class="tag ${ic}">${il}</span></td><td><strong>${esc(e.titleAr)}</strong><div class="small muted">${esc(e.effectAr)}</div></td><td class="ltr small">${esc(e.forecast||'--')}</td></tr>`;
+        }).join('') + `</tbody></table>`;
+    }
+
+    const hols = n.upcomingHolidays || [];
+    $('holidays-wrap').innerHTML = hols.length
+      ? hols.map((h) => `<div class="switch-row"><div><strong style="font-size:12px;">${esc(h.nameAr)}</strong><div class="ltr small muted">${esc(h.date)}</div></div><span class="tag ${h.severity==='full_close'?'red':'amber'}">${h.severity==='full_close'?'إغلاق كامل':'سيولة ضعيفة'}</span></div>`).join('')
+      : '<div class="empty">لا توجد عطلات قريبة.</div>';
+  }
+
+  function renderBackupsTab() {
+    const list = state.backups || [];
+    const cSlot = $('restore-confirm-slot');
+    if (state.pendingRestore) {
+      cSlot.innerHTML = `<div class="confirm-bar mb12"><span class="small">استعادة النسخة <strong class="ltr">${esc(state.pendingRestore)}</strong>؟ سيتم استبدال الإعدادات والبطل الحاليين فوراً.</span><div class="row"><button class="btn red sm" id="btn-rst-yes">نعم، استعد</button><button class="btn sm" id="btn-rst-no">إلغاء</button></div></div>`;
+      $('btn-rst-yes').onclick = async () => {
+        try { await api('/api/backups/restore/' + encodeURIComponent(state.pendingRestore), { method: 'POST' }); state.pendingRestore = ''; toast('تمت استعادة النسخة الاحتياطية بنجاح.'); }
+        catch (e) { toast(e.message, 'err'); }
+      };
+      $('btn-rst-no').onclick = () => { state.pendingRestore = ''; renderBackupsTab(); };
+    } else cSlot.innerHTML = '';
+
+    if (!list.length) $('backups-wrap').innerHTML = '<div class="empty">لا توجد نسخ احتياطية بعد.</div>';
+    else {
+      $('backups-wrap').innerHTML = `<table><thead><tr><th>اسم النسخة</th><th>السبب</th><th>الحجم</th><th>إجراء</th></tr></thead><tbody>` +
+        list.map((b) => `<tr><td class="ltr small">${esc(b.name)}</td><td><span class="tag gray">${esc(b.reason||'auto')}</span></td><td class="ltr small">${fmt(b.sizeKb||0,1)} KB</td><td><button class="btn sm" data-restore="${esc(b.name)}">استعادة</button></td></tr>`).join('') + `</tbody></table>`;
+      $('backups-wrap').querySelectorAll('[data-restore]').forEach((btn) => {
+        btn.onclick = () => { state.pendingRestore = btn.dataset.restore; renderBackupsTab(); };
+      });
+    }
+
+    // Settings
+    const s = state.settings || {};
+    if (document.activeElement.tagName !== 'INPUT') {
+      $('s-open-h').value = s.sessionOpenHour ?? 7;
+      $('s-close-h').value = s.sessionCloseHour ?? 21;
+      $('s-max-r').value = s.maxDailyLossR ?? 3;
+      $('s-max-sp').value = s.maxSpreadPts ?? 60;
+      $('s-retrain-d').value = s.autoRetrainIntervalDays ?? 7;
+      $('s-shadow-min').value = s.shadowMinTradesReady ?? 20;
+      $('s-sound').checked = !!s.soundEnabled;
+      $('s-wake').checked = !!s.wakeLoopEnabled;
+    }
+
+    // Events
+    const evs = (state.events || []).filter((e) => state.evFilter === 'all' || e.severity === state.evFilter);
+    if (!evs.length) $('events-wrap').innerHTML = '<div class="empty">لا توجد أحداث مطابقة.</div>';
+    else {
+      $('events-wrap').innerHTML = `<table><thead><tr><th>الوقت</th><th>النوع</th><th>الحدث</th><th>التفاصيل</th></tr></thead><tbody>` +
+        evs.slice(0, 60).map((e) => {
+          const sc = { success:'green', danger:'red', warn:'amber', info:'blue' }[e.severity] || 'gray';
+          return `<tr><td class="ltr small" style="white-space:nowrap;">${esc((e.timestampIso||'').slice(11,19))}</td><td><span class="tag ${sc}">${esc(e.type)}</span></td><td><strong>${esc(e.title)}</strong></td><td class="small muted">${esc(e.message)}</td></tr>`;
+        }).join('') + `</tbody></table>`;
+    }
+  }
+
+  function renderAll() {
+    renderTopbar();
+    renderLiveTab();
+    renderEvolveTab();
+    renderShadowTab();
+    renderLibraryTab();
+    renderCapitalTab();
+    renderNewsTab();
+    renderBackupsTab();
+  }
+
+  // ===== Controls & Listeners =====
+  document.querySelectorAll('#tabs-nav .tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll('#tabs-nav .tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + state.tab));
+      setTimeout(() => { drawLiveChart(); drawThinkChart(); drawShadowChart(); }, 25);
+    });
+  });
+
+  document.querySelectorAll('#live-tf-group button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.liveTf = btn.dataset.tf;
+      document.querySelectorAll('#live-tf-group button').forEach((b) => b.classList.toggle('active', b === btn));
+      drawLiveChart();
+    });
+  });
+  $('btn-toggle-pat').onclick = () => { state.showPattern = !state.showPattern; drawLiveChart(); };
+
+  document.querySelectorAll('#lib-filter-group button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.libFilter = btn.dataset.f;
+      document.querySelectorAll('#lib-filter-group button').forEach((b) => b.classList.toggle('active', b === btn));
+      renderLibraryTab();
+    });
+  });
+
+  $('sel-challenger').onchange = (e) => { state.selectedChallenger = e.target.value; state.pendingApprove = ''; renderShadowTab(); };
+  $('sel-ev-filter').onchange = (e) => { state.evFilter = e.target.value; renderBackupsTab(); };
+
+  $('btn-train').onclick = async () => {
+    try { await api('/api/models/train', { method: 'POST' }); toast('بدأت دورة التطوير الذاتي (حُفظت نسخة احتياطية تلقائية).'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('btn-save-capital').onclick = async () => {
+    try {
+      const cap = Number($('inp-capital').value || 1000);
+      const r = await api('/api/live/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allocatedCapitalUsd: cap }) });
+      state.settings = r.settings; state.capitalPlan = r.capitalPlan; renderCapitalTab(); renderLiveTab();
+      toast('تم تحديث رأس المال وحساب مخاطرة الذكاء واللوت تلقائياً.');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('btn-save-news-win').onclick = async () => {
+    try {
+      const before = Number($('inp-news-before').value || 5);
+      const after = Number($('inp-news-after').value || 5);
+      await api('/api/live/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newsBlackoutBeforeMin: before, newsBlackoutAfterMin: after }) });
+      toast(`تم حفظ نافذة الحماية (±${before}/${after} دقيقة).`);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('btn-news-refresh').onclick = async () => {
+    try {
+      const r = await api('/api/news/refresh', { method: 'POST' });
+      state.news = r.news; renderTopbar(); renderLiveTab(); renderNewsTab();
+      toast(r.ok ? 'تم تحديث التقويم الاقتصادي بنجاح.' : (r.result?.error || 'تعذّر التحديث حالياً.'), r.ok ? 'ok' : 'err');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('inp-news-csv').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const fd = new FormData(); fd.append('file', f);
+    try {
+      const r = await api('/api/news/upload-csv', { method: 'POST', body: fd });
+      state.news = r.news; renderNewsTab(); renderTopbar();
+      toast(r.ok ? `تم استيراد ${r.added} خبر من ملف CSV.` : 'لم يتم العثور على أخبار صالحة في الملف.', r.ok ? 'ok' : 'err');
+    } catch (err) { toast(err.message, 'err'); }
+    e.target.value = '';
+  };
+
+  $('btn-create-backup').onclick = async () => {
+    try { const r = await api('/api/backups/create', { method: 'POST' }); state.backups = r.backups; renderBackupsTab(); toast('تم حفظ نسخة احتياطية كاملة.'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('btn-save-settings').onclick = async () => {
+    try {
+      const body = {
+        sessionOpenHour: Number($('s-open-h').value),
+        sessionCloseHour: Number($('s-close-h').value),
+        maxDailyLossR: Number($('s-max-r').value),
+        maxSpreadPts: Number($('s-max-sp').value),
+        autoRetrainIntervalDays: Number($('s-retrain-d').value),
+        shadowMinTradesReady: Number($('s-shadow-min').value),
+        soundEnabled: $('s-sound').checked,
+        wakeLoopEnabled: $('s-wake').checked,
+      };
+      const r = await api('/api/live/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      state.settings = r.settings; toast('تم حفظ الإعدادات مع نسخة احتياطية تلقائية.');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('btn-resync-bars').onclick = async () => {
+    try { await api('/api/sync/restart', { method: 'POST' }); toast('بدأ إعادة سحب الشموع من منصة MT5.'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  $('btn-test-notif').onclick = async () => {
+    playChime();
+    try { await api('/api/live/notify-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'chime' }) }); toast('تم تشغيل اختبار التنبيهات.'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+
+  // Hover & resize
+  wireCanvasHover('canvas-live', 'live', () => aggregateCandles(state.candles, state.liveTf), drawLiveChart);
+  wireCanvasHover('canvas-think', 'think', () => state.candles.slice(-110), drawThinkChart);
+  wireCanvasHover('canvas-shadow', 'shadow', () => state.candles.slice(-120), drawShadowChart);
+  window.addEventListener('resize', () => { drawLiveChart(); drawThinkChart(); drawShadowChart(); });
+
+  // Live clock & tick age
+  setInterval(() => {
+    const now = new Date();
+    $('lbl-clock').textContent = now.toISOString().slice(11, 19);
+    if (state.lastTickAtMs > 0) {
+      const sec = Math.max(0, Math.floor((Date.now() - state.lastTickAtMs) / 1000));
+      $('q-age').textContent = sec < 2 ? 'لحظي' : `${sec}ث`;
+    }
+  }, 1000);
+
+  // ===== SSE Real-Time Stream =====
+  function upsertCandle(bar) {
+    if (!bar || !bar.ts) return;
+    const arr = state.candles;
+    if (!arr.length || bar.ts > arr[arr.length - 1].ts) {
+      arr.push(bar);
+      if (arr.length > 260) arr.shift();
+    } else if (bar.ts === arr[arr.length - 1].ts) {
+      arr[arr.length - 1] = bar;
+    } else {
+      for (let i = arr.length - 1; i >= Math.max(0, arr.length - 6); i--) {
+        if (arr[i].ts === bar.ts) { arr[i] = bar; break; }
+      }
+    }
+  }
+
+  function connectStream() {
+    const es = new EventSource('/api/live/stream');
+    es.addEventListener('snapshot', (e) => {
+      const d = JSON.parse(e.data);
+      Object.assign(state, {
+        telemetry: d.telemetry, openPositions: d.openPositions || [], closedTrades: d.closedTrades || [],
+        shadowTrades: d.shadowTrades || [], candles: d.candles || [], patterns: d.patterns || { champion: null, shadow: {} },
+        events: d.events || [], settings: d.settings || {}, capitalPlan: d.capitalPlan,
+        news: d.news, rulesLibrary: d.rulesLibrary || [], evolutionLog: d.evolutionLog || [],
+        backups: d.backups || [], backfill: d.backfill, schedule: d.schedule,
+        models: d.models || state.models, trainingStatus: d.trainingStatus || state.trainingStatus,
+      });
+      if (d.telemetry?.lastHeartbeatMs) state.lastTickAtMs = Date.now();
+      renderAll();
+    });
+    es.addEventListener('tick', (e) => {
+      const d = JSON.parse(e.data);
+      state.lastTickAtMs = Date.now();
+      if (d.prevBar) upsertCandle(d.prevBar);
+      if (d.bar) upsertCandle(d.bar);
+      const qEl = $('q-bid');
+      if (d.bid > 0) {
+        if (state.lastBid > 0 && d.bid !== state.lastBid) {
+          qEl.classList.remove('flash-up', 'flash-dn');
+          void qEl.offsetWidth;
+          qEl.classList.add(d.bid > state.lastBid ? 'flash-up' : 'flash-dn');
+        }
+        state.lastBid = d.bid;
+        qEl.textContent = fmt(d.bid, 2);
+      }
+      if (d.ask > 0) $('q-ask').textContent = '/ ' + fmt(d.ask, 2);
+      if (Number.isFinite(d.spreadPts)) $('q-spread').textContent = d.spreadPts;
+      if (state.telemetry) Object.assign(state.telemetry, { bid: d.bid, ask: d.ask, spreadPts: d.spreadPts });
+      renderTopbar();
+      if (state.tab === 'live') drawLiveChart();
+      else if (state.tab === 'evolve') drawThinkChart();
+      else if (state.tab === 'shadow') drawShadowChart();
+    });
+    es.addEventListener('candles_refresh', (e) => { state.candles = JSON.parse(e.data).candles || []; drawLiveChart(); });
+    es.addEventListener('heartbeat', (e) => {
+      const d = JSON.parse(e.data);
+      state.telemetry = d.telemetry; state.openPositions = d.openPositions || [];
+      state.backfill = d.backfill; state.capitalPlan = d.capitalPlan; state.news = d.news;
+      state.lastTickAtMs = Date.now();
+      renderTopbar(); renderLiveTab(); renderCapitalTab(); renderNewsTab();
+    });
+    es.addEventListener('patterns_updated', (e) => { state.patterns = JSON.parse(e.data); renderLiveTab(); drawThinkChart(); drawShadowChart(); });
+    es.addEventListener('capital_updated', (e) => { state.capitalPlan = JSON.parse(e.data); renderCapitalTab(); renderLiveTab(); });
+    es.addEventListener('news_updated', (e) => { state.news = JSON.parse(e.data); renderTopbar(); renderLiveTab(); renderNewsTab(); });
+    es.addEventListener('evolution_updated', (e) => { state.evolutionLog = JSON.parse(e.data) || []; renderEvolveTab(); });
+    es.addEventListener('library_updated', (e) => { state.rulesLibrary = JSON.parse(e.data) || []; renderTopbar(); renderLibraryTab(); });
+    es.addEventListener('backups_updated', (e) => { state.backups = JSON.parse(e.data) || []; renderBackupsTab(); });
+    es.addEventListener('models_updated', (e) => { state.models = JSON.parse(e.data); renderTopbar(); renderShadowTab(); renderEvolveTab(); });
+    es.addEventListener('training_status', (e) => { state.trainingStatus = JSON.parse(e.data); renderEvolveTab(); });
+    es.addEventListener('shadow_trades', (e) => { state.shadowTrades = JSON.parse(e.data) || []; renderShadowTab(); });
+    es.addEventListener('trade_close', (e) => { state.closedTrades.unshift(JSON.parse(e.data)); playChime(); renderLiveTab(); });
+    es.addEventListener('audit_event', (e) => {
+      const ev = JSON.parse(e.data);
+      state.events.unshift(ev);
+      if (['model_ready', 'news_alert', 'trade_close'].includes(ev.type)) playChime();
+      renderBackupsTab();
+    });
+    es.addEventListener('backfill', (e) => { state.backfill = JSON.parse(e.data); renderTopbar(); renderLiveTab(); });
+    es.addEventListener('schedule', (e) => { state.schedule = JSON.parse(e.data); renderEvolveTab(); });
+    es.addEventListener('settings', (e) => { state.settings = JSON.parse(e.data); renderBackupsTab(); });
+    es.onerror = () => { es.close(); setTimeout(connectStream, 2500); };
+  }
+
+  connectStream();
+})();
+</script>
+</body>
+</html>
