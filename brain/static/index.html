@@ -1478,8 +1478,10 @@
       range: 'سوق عرضي', high_volatility: 'تقلب مرتفع', mixed: 'سوق مختلط'
     };
     const regimeRows = Object.entries(regimeNames).filter(([k]) => regimeStats[k]);
+    const oosDaily = latest?.summary?.oosMetrics || {};
+    const dailyCoverage = `${fmtInt(oosDaily.daysWithTrades || 0)} / ${fmtInt(oosDaily.oosTradingDays || 0)} يوم`;
     $('regime-performance-wrap').innerHTML = regimeRows.length
-      ? `<div class="tbl-wrap"><table><thead><tr><th>حالة السوق</th><th>الصفقات</th><th>نسبة الفوز</th><th>صافي R</th><th>Profit Factor</th></tr></thead><tbody>` +
+      ? `<div class="between small mb12"><span class="muted">أيام الاختبار التي ظهرت فيها فرصة تداول واحدة على الأقل</span><strong class="ltr">${dailyCoverage} · ${fmt(oosDaily.tradeDayCoveragePct || 0, 1)}%</strong></div><div class="tbl-wrap"><table><thead><tr><th>حالة السوق</th><th>الصفقات</th><th>نسبة الفوز</th><th>صافي R</th><th>Profit Factor</th></tr></thead><tbody>` +
         regimeRows.map(([k, label]) => {
           const m = regimeStats[k] || {};
           const nr = Number(m.netR || 0);
