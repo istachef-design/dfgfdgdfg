@@ -125,6 +125,25 @@ def _score_metrics(m: dict[str, Any], min_trades: int = 20) -> float:
     return net_r + (pf - 1.0) * 18.0 - dd * 0.35
 
 
+def _validate_training_frame(df: pd.DataFrame) -> None:
+    """Fail closed on malformed or non-chronological OHLC data before any model fitting."""
+    required = {"ts_sec", "date_str", "open", "high", "low", "close"}
+    missing = sorted(required.difference(df.columns))
+    if missing:
+        raise ValueError(f"بيانات التدريب تفتقد الحقول الأساسية: {', '.join(missing)}")
+
+    ts = pd.to_numeric(df["ts_sec"], errors="coerce").to_numpy(dtype=np.float64)
+    if not np.isfinite(ts).all() or np.any(np.diff(ts) <= 0):
+        raise ValueError("ترتيب بيانات التدريب غير صالح: يجب أن تكون الطوابع الزمنية فريدة ومتزايدة.")
+
+    prices = df[["open", "high", "low", "close"]].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=np.float64)
+    if not np.isfinite(prices).all() or np.any(prices <= 0):
+        raise ValueError("بيانات OHLC تحتوي على أسعار غير صالحة أو غير منتهية.")
+    opn, high, low, close = prices.T
+    if np.any(high < np.maximum.reduce([opn, low, close])) or np.any(low > np.minimum.reduce([opn, high, close])):
+        raise ValueError("بيانات OHLC غير متسقة: تحقق من أن High أعلى سعر وLow أدنى سعر لكل شمعة.")
+
+
 def _generate_candidate_genomes(base: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     """Generate clean, meaningful Almazov rule mutations to test against the baseline."""
     cands: list[tuple[str, dict[str, Any]]] = [("القاعدة الأساسية كما هي", copy.deepcopy(base))]
@@ -240,6 +259,7 @@ def train_evolving_almazov(
         raise ValueError(f"عدد الشموع غير كافٍ ({len(bars):,}). مطلوب 2,500 شمعة على الأقل.")
 
     df = pd.DataFrame(bars)
+    _validate_training_frame(df)
     n = len(df)
     tf_min = int(cfg.get("timeframe_minutes", 5))
     point_size = 0.01 if float(df["close"].median()) > 50 else 0.0001
@@ -272,10 +292,12 @@ def train_evolving_almazov(
             fallback_spread_pts=fallback_sp, max_spread_pts=max_sp, max_spread_to_sl_pct=max_sp_sl,
         )
         # Keep only setups inside Train+Val when choosing genome (NEVER peek at OOS Test!)
+        # Purge each split boundary by the maximum holding horizon so a trade outcome
+        # cannot consume candles from the next partition.
         tv_setups = [s for s in setups if s["barIdx"] < val_end - max_h]
         tv_out = [simulate_setup_outcome(s, ind, point_size=point_size, slip_pts=slip_pts, max_hold=max_h) for s in tv_setups]
-        val_out = [o for s, o in zip(tv_setups, tv_out) if s["barIdx"] >= train_end]
-        tr_out = [o for s, o in zip(tv_setups, tv_out) if s["barIdx"] < train_end]
+        val_out = [o for s, o in zip(tv_setups, tv_out) if train_end <= s["barIdx"] < val_end - max_h]
+        tr_out = [o for s, o in zip(tv_setups, tv_out) if s["barIdx"] < train_end - max_h]
         val_m = _compute_metrics(val_out)
         tr_m = _compute_metrics(tr_out)
         if ci == 0:
@@ -371,16 +393,18 @@ def train_evolving_almazov(
         f"{oos_metrics['trades']} صفقة | صافي {oos_metrics['netR']:+.2f}R | فوز {oos_metrics['winRatePct']}% | PF {oos_metrics['profitFactor']}.",
     )
 
-    # 3-fold Walk-Forward across chronological time slices
+    # Three disjoint stability folds inside the untouched OOS region only.
+    # Purge each fold's tail by max_hold so no simulated trade crosses a fold boundary.
     wf_folds: list[dict[str, Any]] = []
     wf_green = 0
-    wf_span = n - 200
+    oos_span = n - val_end
     for f in range(3):
-        te_start = int(200 + wf_span * (0.40 + f * 0.20))
-        te_end = int(200 + wf_span * (0.60 + f * 0.20)) if f < 2 else n
+        te_start = val_end + int(oos_span * f / 3)
+        te_end = val_end + int(oos_span * (f + 1) / 3) if f < 2 else n
+        safe_end = max(te_start, te_end - max_hold)
         f_out = [
             o for idx_s, o in enumerate(managed_outcomes)
-            if te_start <= all_setups[idx_s]["barIdx"] < te_end
+            if te_start <= all_setups[idx_s]["barIdx"] < safe_end
             and (q_probs_all is None or best_q_min <= 0 or q_probs_all[idx_s] >= best_q_min)
         ]
         fm = _compute_metrics(f_out)
@@ -433,6 +457,11 @@ def train_evolving_almazov(
         "pointSize": point_size,
         "dataRange": f"{df['date_str'].iloc[0]} -> {df['date_str'].iloc[-1]}",
         "testRange": f"{df['date_str'].iloc[val_end]} -> {df['date_str'].iloc[-1]}",
+        "evaluationProtocol": {
+            "selection": "chronological train/validation split with max-hold purge at boundaries",
+            "oos": "final 25% holdout, not used for genome or quality-threshold selection",
+            "stabilityFolds": "three disjoint chronological slices inside OOS; each fold tail purged by max_hold_bars",
+        },
         "genome": best_genome,
         "evolutionLabel": best_label,
         "trailPlan": trail_plan,
