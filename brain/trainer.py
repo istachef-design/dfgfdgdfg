@@ -351,7 +351,8 @@ def train_evolving_almazov(
     idx_bars = np.array([s["barIdx"] for s in all_setups], dtype=np.int64)
     tr_mask = idx_bars < train_end - max_hold
     val_mask = (idx_bars >= train_end) & (idx_bars < val_end - max_hold)
-    oos_mask = idx_bars >= val_end
+    # Discard right-edge setups whose full holding horizon is not observable yet.
+    oos_mask = (idx_bars >= val_end) & (idx_bars < n - max_hold)
 
     quality_clf, top_features = _fit_setup_quality_model(all_setups, managed_outcomes, val_mask, tr_mask)
     best_q_min = 0.0
