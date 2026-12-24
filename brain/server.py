@@ -1183,10 +1183,10 @@ async def bridge_tick(request: Request) -> JSONResponse:
                 "bid": bid, "ask": ask, "spreadPts": sp_pts, "spreadToSlPct": 0.0, "atr14": 0.0,
                 "decision": "SCANNING", "status": "SCANNING", "championVersion": _champion_version_id or "SHADOW_ONLY",
                 "balance": 0.0, "equity": 0.0, "dailyTrades": 0, "dailyWins": 0, "dailyLosses": 0,
-                "dailyPnlUsd": 0.0, "dailyNetR": 0.0, "eaVersion": "5.00", "lastHeartbeatMs": now_ms,
+                "dailyPnlUsd": 0.0, "dailyNetR": 0.0, "eaVersion": "5.00", "lastHeartbeatMs": 0.0, "lastTickMs": now_ms,
             }
         else:
-            _telemetry.update({"bid": bid, "ask": ask, "spreadPts": sp_pts, "brokerTimeIso": broker_iso, "lastHeartbeatMs": now_ms})
+            _telemetry.update({"bid": bid, "ask": ask, "spreadPts": sp_pts, "brokerTimeIso": broker_iso, "lastTickMs": now_ms})
     _broadcast_sse("tick", {"bid": bid, "ask": ask, "spreadPts": sp_pts, "brokerTimeIso": broker_iso, "lastHeartbeatMs": now_ms, "bar": cur_bar, "prevBar": prev_bar})
     return JSONResponse({"ok": True})
 
