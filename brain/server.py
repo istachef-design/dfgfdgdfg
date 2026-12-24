@@ -87,6 +87,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "shadow_min_trades_ready": 20,
     "auto_backup_keep": 10,
     "demo_only_safety": True,
+    "real_trading_enabled": False,
     "sound_enabled": True,
     "wake_loop_enabled": True,
     "desktop_notif_enabled": False,
@@ -572,6 +573,29 @@ def _verify_bridge_token(request: Request) -> None:
     provided = request.headers.get("x-bridge-token", "").strip() or request.query_params.get("token", "").strip()
     if not provided or not hmac.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="Invalid bridge token")
+
+
+def _real_execution_gate(account_mode: str) -> tuple[bool, str]:
+    """Fail-closed gate: live orders require explicit local config + two environment acknowledgements."""
+    mode = str(account_mode or "UNKNOWN").upper()
+    if mode == "DEMO":
+        return True, "DEMO_ACCOUNT"
+    if mode != "REAL":
+        return False, "ACCOUNT_MODE_UNKNOWN"
+    if bool(config.get("demo_only_safety", True)):
+        return False, "REAL_TRADING_DISABLED_DEMO_ONLY"
+    if not bool(config.get("real_trading_enabled", False)):
+        return False, "REAL_TRADING_NOT_ARMED"
+    if os.getenv("MT5_REAL_TRADING_ENABLED", "").strip() != "1":
+        return False, "LIVE_ENV_SWITCH_MISSING"
+    if os.getenv("MT5_REAL_TRADING_ACK", "").strip() != "I_UNDERSTAND_LIVE_RISK":
+        return False, "LIVE_ACKNOWLEDGEMENT_MISSING"
+    if not os.getenv("MT5_BRIDGE_TOKEN", "").strip():
+        return False, "BRIDGE_TOKEN_REQUIRED_FOR_LIVE"
+    last_heartbeat = float((_telemetry or {}).get("lastHeartbeatMs") or 0.0)
+    if last_heartbeat <= 0 or (time.time() * 1000.0 - last_heartbeat) > 15_000:
+        return False, "STALE_MT5_HEARTBEAT"
+    return True, "LIVE_GATES_PASSED"
 
 
 def _check_shadow_exits_on_quote(bid: float, ask: float, now_iso: str) -> None:
@@ -1305,6 +1329,8 @@ async def bridge_signal(request: Request) -> JSONResponse:
     bid = _clamp(b.get("bid", 0.0), 0.0, 1_000_000.0, 0.0)
     ask = _clamp(b.get("ask", 0.0), 0.0, 1_000_000.0, 0.0)
     news_st = _news_payload()
+    account_mode = _safe_str(b.get("accountMode") or (_telemetry or {}).get("accountMode"), 10, "UNKNOWN").upper()
+    execution_allowed, execution_gate_reason = _real_execution_gate(account_mode)
     recent = db.fetch_recent_bars(320)
     action = "HOLD"
     reason = "NO_PATTERN"
@@ -1337,10 +1363,16 @@ async def bridge_signal(request: Request) -> JSONResponse:
 
     cap_plan = _current_capital_plan(setup_obj)
     trail_plan = cap_plan["trailPlan"]
+    if not execution_allowed:
+        action = "HOLD"
+        reason = execution_gate_reason
     return JSONResponse(
         {
             "ok": True,
             "action": action,
+            "executionAllowed": bool(execution_allowed),
+            "executionGate": execution_gate_reason,
+            "accountMode": account_mode,
             "reason": reason,
             "slDist": round(sl_dist, 2),
             "tpDist": round(tp_dist, 2),
