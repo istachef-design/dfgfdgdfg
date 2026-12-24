@@ -340,8 +340,8 @@
         </svg>
       </div>
       <div>
-        <h1>ذكاء الذهب · ألمازوف المتطور v5.0</h1>
-        <small>فراكتالات نموذج 1.9 · تطوير ذاتي · إدارة رأس مال ذكية · درع الأخبار</small>
+        <h1>ذكاء الذهب · ألمازوف المتطور v5.1</h1>
+        <small>محرك M5 متكيف مع أنظمة السوق · تطوير ذاتي · إدارة رأس مال · درع الأخبار</small>
       </div>
     </div>
 
@@ -416,6 +416,23 @@
       </div>
     </div>
 
+    <div class="card mb12" id="market-regime-card">
+      <div class="between">
+        <div>
+          <span class="card-title">قراءة حالة السوق — محرك M5</span>
+          <span class="card-sub" style="display:block;">يُصنّف الاتجاه والتذبذب من الشموع المغلقة، ويقيس نتائج النموذج خارج العينة لكل حالة سوق.</span>
+        </div>
+        <span class="tag blue" id="regime-label">جارٍ تحليل السوق...</span>
+      </div>
+      <div class="grid g4 mt12">
+        <div class="kpi"><div class="kpi-label">قوة التصنيف</div><div class="kpi-val sm" id="regime-confidence">--</div></div>
+        <div class="kpi"><div class="kpi-label">نسبة ATR الحالية</div><div class="kpi-val sm ltr" id="regime-atr">--</div></div>
+        <div class="kpi"><div class="kpi-label">مؤشر Hurst</div><div class="kpi-val sm ltr" id="regime-hurst">--</div></div>
+        <div class="kpi"><div class="kpi-label">الإطار الزمني</div><div class="kpi-val sm ltr">M5</div></div>
+      </div>
+      <div class="kpi-hint mt12">النظام يبحث عن فرص يومية خلال الجلسات النشطة؛ لا يفتح صفقة لمجرد بلوغ عدد يومي محدد، ولا يضمن وجود فرصة صالحة كل يوم.</div>
+    </div>
+
     <!-- Main Candlestick + Pattern Drawing -->
     <div class="card mb12">
       <div class="card-head">
@@ -424,11 +441,7 @@
           <span class="card-sub" style="display:block;">تحديث لحظي كل ~250ms مع رسم الموجة التأسيسية (Origin)، الترايدنت (α → β)، خط إلغاء 23.6%، الدخول، الوقف، والهدف 161.8%</span>
         </div>
         <div class="row">
-          <div class="btn-group" id="live-tf-group">
-            <button data-tf="M5" class="active">M5</button>
-            <button data-tf="M15">M15</button>
-            <button data-tf="H1">H1</button>
-          </div>
+          <span class="tag blue">إطار التداول الثابت: M5</span>
           <button class="btn sm" id="btn-toggle-pat">إخفاء/إظهار الرسم</button>
         </div>
       </div>
@@ -800,6 +813,7 @@
     pendingRestore: '',
     candles: [],
     patterns: { champion: null, shadow: {} },
+    marketRegime: null,
     telemetry: null,
     openPositions: [],
     closedTrades: [],
@@ -1320,6 +1334,21 @@
       $('backfill-card').style.display = 'none';
     }
 
+    // M5 market regime
+    const mr = state.marketRegime;
+    if (mr) {
+      $('regime-label').textContent = mr.labelAr || mr.code || 'غير معروف';
+      $('regime-confidence').textContent = fmt((Number(mr.confidence || 0) * 100), 0) + '%';
+      $('regime-atr').textContent = fmt(mr.atrRatio, 2) + 'x';
+      $('regime-hurst').textContent = fmt(mr.hurst, 3);
+      $('regime-label').className = 'tag ' + (mr.code === 'high_volatility' ? 'red' : (mr.code === 'trend_up' || mr.code === 'trend_down' ? 'green' : 'amber'));
+    } else {
+      $('regime-label').textContent = 'بانتظار بيانات M5';
+      $('regime-confidence').textContent = '--';
+      $('regime-atr').textContent = '--';
+      $('regime-hurst').textContent = '--';
+    }
+
     // Quote & MT5
     const t = state.telemetry;
     if (t) {
@@ -1703,13 +1732,6 @@
     });
   });
 
-  document.querySelectorAll('#live-tf-group button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.liveTf = btn.dataset.tf;
-      document.querySelectorAll('#live-tf-group button').forEach((b) => b.classList.toggle('active', b === btn));
-      drawLiveChart();
-    });
-  });
   $('btn-toggle-pat').onclick = () => { state.showPattern = !state.showPattern; drawLiveChart(); };
 
   document.querySelectorAll('#lib-filter-group button').forEach((btn) => {
@@ -1838,6 +1860,7 @@
       Object.assign(state, {
         telemetry: d.telemetry, openPositions: d.openPositions || [], closedTrades: d.closedTrades || [],
         shadowTrades: d.shadowTrades || [], candles: d.candles || [], patterns: d.patterns || { champion: null, shadow: {} },
+        marketRegime: d.marketRegime || state.marketRegime,
         events: d.events || [], settings: d.settings || {}, capitalPlan: d.capitalPlan,
         news: d.news, rulesLibrary: d.rulesLibrary || [], evolutionLog: d.evolutionLog || [],
         backups: d.backups || [], backfill: d.backfill, schedule: d.schedule,
@@ -1878,6 +1901,7 @@
       renderTopbar(); renderLiveTab(); renderCapitalTab(); renderNewsTab();
     });
     es.addEventListener('patterns_updated', (e) => { state.patterns = JSON.parse(e.data); renderLiveTab(); drawThinkChart(); drawShadowChart(); });
+    es.addEventListener('market_regime', (e) => { state.marketRegime = JSON.parse(e.data); renderLiveTab(); });
     es.addEventListener('capital_updated', (e) => { state.capitalPlan = JSON.parse(e.data); renderCapitalTab(); renderLiveTab(); });
     es.addEventListener('news_updated', (e) => { state.news = JSON.parse(e.data); renderTopbar(); renderLiveTab(); renderNewsTab(); });
     es.addEventListener('evolution_updated', (e) => { state.evolutionLog = JSON.parse(e.data) || []; renderEvolveTab(); });
