@@ -278,7 +278,7 @@ def train_evolving_almazov(
     df = pd.DataFrame(bars)
     _validate_training_frame(df)
     n = len(df)
-    tf_min = int(cfg.get("timeframe_minutes", 5))
+    tf_min = 5  # Training protocol is fixed to the live XAUUSD M5 execution timeframe.
     point_size = 0.01 if float(df["close"].median()) > 50 else 0.0001
     fallback_sp = float(cfg.get("fallback_spread_pts", 20))
     max_sp = float(cfg.get("max_spread_pts", 60))
