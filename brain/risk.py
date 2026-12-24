@@ -81,91 +81,111 @@ def compute_ai_risk_plan(
     point_size: float = 0.01,
     sl_dist_price: float = 0.0,
 ) -> dict[str, Any]:
-    """Compute AI-determined risk % per trade + exact lot size from rule edge & setup strength.
+    """Calculate position risk without ever forcing a broker's minimum lot.
 
-    Strict safety rails:
-    - Hard floor: 0.20% (never zero when a valid approved rule fires)
-    - Hard ceiling: 1.50% (never risks reckless leverage even on a strong setup!)
-    - Drawdown throttle: halves risk automatically if drawdown exceeds 4%
+    A missing model, non-positive measured edge, invalid contract inputs, or a
+    size below the broker-independent 0.01-lot estimate returns zero lots.
+    The EA must still recalculate volume using the broker's actual tick value.
     """
-    cap = max(50.0, float(allocated_capital_usd or 1000.0))
+    cap = float(allocated_capital_usd or 0.0)
+    dd = float(current_drawdown_pct or 0.0)
+    tick_value = float(tick_value_per_point_lot or 0.0)
+    point = float(point_size or 0.0)
+    sl_eff = float(sl_dist_price or 0.0)
 
-    if not model_summary:
-        base_risk_pct = 0.35
-        reason_ar = "مخاطرة تحفظية مبدئية (0.35%) لعدم اعتماد بطل ذي سجل مثبت بعد."
-        conviction = "low"
-        kelly_raw = 0.0
-    else:
-        oos = model_summary.get("oosMetrics") or {}
-        wf_green = int(model_summary.get("wfGreenFolds", 0))
-        wf_total = max(1, int(model_summary.get("wfTotalFolds", 3)))
-        pf = float(oos.get("profitFactor", 1.0))
-        wr = float(oos.get("winRatePct", 35.0)) / 100.0
-        avg_win_r = float(oos.get("avgWinR", 1.6)) if oos.get("avgWinR") else max(1.2, float((model_summary.get("genome") or {}).get("tp_fib_ext", 1.618)) * 0.95)
-        avg_loss_r = 1.0
+    block_reason = ""
+    if not math.isfinite(cap) or cap <= 0:
+        block_reason = "رأس المال المخصص غير صالح."
+    elif not math.isfinite(dd) or dd < 0:
+        block_reason = "قيمة التراجع الحالية غير صالحة."
+    elif not math.isfinite(point) or point <= 0 or not math.isfinite(tick_value) or tick_value <= 0:
+        block_reason = "بيانات قيمة النقطة أو حجم العقد غير صالحة."
+    elif not math.isfinite(sl_eff) or sl_eff <= 0:
+        block_reason = "مسافة وقف الخسارة غير صالحة."
+    elif not model_summary:
+        block_reason = "لا يوجد نموذج بطل معتمد؛ التداول محظور."
 
-        # Classic Kelly fraction: f* = p - (1-p)/b, using ultra-safe Quarter-Kelly cap
-        b = max(0.5, avg_win_r / avg_loss_r)
+    oos = (model_summary or {}).get("oosMetrics") or {}
+    pf = float(oos.get("profitFactor", 0.0) or 0.0)
+    net_r = float(oos.get("netR", 0.0) or 0.0)
+    wr = float(oos.get("winRatePct", 0.0) or 0.0) / 100.0
+    avg_win_r = float(oos.get("avgWinR", 0.0) or 0.0)
+    wf_green = int((model_summary or {}).get("wfGreenFolds", 0) or 0)
+    wf_total = max(1, int((model_summary or {}).get("wfTotalFolds", 3) or 3))
+
+    if not block_reason and (pf <= 1.0 or net_r <= 0 or avg_win_r <= 0 or not 0 < wr < 1):
+        block_reason = "لا توجد أفضلية إحصائية موجبة مثبتة خارج العينة."
+    if not block_reason and dd >= 10.0:
+        block_reason = "تم تفعيل قاطع الحماية بسبب تجاوز حد التراجع 10%."
+
+    risk_pct = 0.0
+    conviction = "blocked"
+    kelly_raw = 0.0
+    reason_ar = block_reason
+
+    if not block_reason:
+        b = max(0.01, avg_win_r)
         kelly_raw = max(0.0, wr - (1.0 - wr) / b)
-        quarter_kelly_pct = kelly_raw * 25.0  # 0.25 * Kelly * 100%
+        if kelly_raw <= 0:
+            block_reason = "تقدير كيلي لا يثبت أفضلية موجبة؛ تم منع فتح الصفقة."
+            reason_ar = block_reason
+        else:
+            quarter_kelly_pct = kelly_raw * 25.0
+            wf_factor = 0.55 + 0.45 * min(1.0, max(0.0, wf_green / wf_total))
+            pf_factor = 0.6 if pf < 1.05 else (0.85 if pf < 1.25 else (1.0 if pf < 1.55 else 1.10))
+            base_risk_pct = min(1.25, quarter_kelly_pct * wf_factor * pf_factor)
 
-        # Scale by Walk-Forward consistency + Profit Factor robustness
-        wf_factor = 0.55 + 0.45 * (wf_green / wf_total)
-        pf_factor = 0.6 if pf < 1.05 else (0.85 if pf < 1.25 else (1.0 if pf < 1.55 else 1.15))
+            setup_mult = 1.0
+            if setup:
+                if setup.get("htfAligned"):
+                    setup_mult += 0.12
+                if float(setup.get("abSlope", 0.0)) >= 0.15:
+                    setup_mult += 0.10
+                if float(setup.get("hurst", 0.5)) >= 0.54:
+                    setup_mult += 0.08
+                if setup.get("sparkDiv"):
+                    setup_mult -= 0.25
+                if float(setup.get("spreadToSlPct", 0.0)) > 8.0:
+                    setup_mult -= 0.15
+                setup_mult = max(0.65, min(1.25, setup_mult))
 
-        base_risk_pct = max(0.25, min(1.25, quarter_kelly_pct * wf_factor * pf_factor))
-        if kelly_raw <= 0.0:
-            base_risk_pct = 0.25
+            dd_mult = 1.0
+            if dd >= 6.0:
+                dd_mult = 0.4
+                reason_ar = "درع التراجع فعّال؛ تم خفض المخاطرة إلى 40%."
+            elif dd >= 3.5:
+                dd_mult = 0.65
+                reason_ar = "تم خفض المخاطرة وقائياً بسبب التراجع."
+            else:
+                reason_ar = "تم حساب المخاطرة من ربع كيلي وأداء النموذج خارج العينة."
 
-        conviction = "high" if (pf >= 1.25 and wf_green >= 2) else ("medium" if pf >= 1.05 else "low")
-        reason_ar = (
-            f"مبني على ربع كيلي الآمن من أداء القاعدة (PF {pf:.2f} | WF {wf_green}/{wf_total} | "
-            f"فوز {wr * 100:.1f}%)"
-        )
+            risk_pct = round(max(0.20, min(1.25, base_risk_pct * setup_mult * dd_mult)), 2)
+            conviction = "high" if pf >= 1.25 and wf_green >= 2 else ("medium" if pf >= 1.05 else "low")
 
-    # Setup-level live conviction multiplier (only adjusts modestly within hard caps!)
-    setup_mult = 1.0
-    if setup:
-        if setup.get("htfAligned"):
-            setup_mult += 0.12
-        if float(setup.get("abSlope", 0.0)) >= 0.15:
-            setup_mult += 0.10
-        if float(setup.get("hurst", 0.5)) >= 0.54:
-            setup_mult += 0.08
-        if setup.get("sparkDiv"):
-            setup_mult -= 0.25
-        if float(setup.get("spreadToSlPct", 0.0)) > 8.0:
-            setup_mult -= 0.15
-        setup_mult = max(0.65, min(1.25, setup_mult))
-
-    # Drawdown shield throttle
-    dd_mult = 1.0
-    if current_drawdown_pct >= 6.0:
-        dd_mult = 0.4
-        reason_ar += " · درع التراجع فعّال (خفض المخاطرة إلى 40%)."
-    elif current_drawdown_pct >= 3.5:
-        dd_mult = 0.65
-        reason_ar += " · خفض وقائي بسبب تراجع جزئي."
-
-    final_risk_pct = round(max(0.20, min(1.50, base_risk_pct * setup_mult * dd_mult)), 2)
-    risk_usd = round(cap * (final_risk_pct / 100.0), 2)
-
-    # Estimate lot size for XAUUSD (1.00 lot = 100 oz -> $1 move = $100 per lot)
-    sl_eff = sl_dist_price if sl_dist_price > 0 else (3.5)
-    loss_per_lot = max(1.0, (sl_eff / max(point_size, 1e-6)) * tick_value_per_point_lot)
-    raw_lots = risk_usd / loss_per_lot
-    est_lots = round(max(0.01, math.floor(raw_lots * 100.0) / 100.0), 2)
+    risk_usd = round(cap * (risk_pct / 100.0), 2) if risk_pct > 0 else 0.0
+    loss_per_lot = (sl_eff / point) * tick_value if point > 0 and tick_value > 0 else 0.0
+    raw_lots = risk_usd / loss_per_lot if loss_per_lot > 0 else 0.0
+    # Round down only. Never force 0.01 if it would exceed the risk budget.
+    est_lots = math.floor(raw_lots * 100.0 + 1e-9) / 100.0 if raw_lots >= 0.01 else 0.0
+    if est_lots <= 0 and not block_reason:
+        block_reason = "حجم العقد الآمن أقل من الحد الأدنى؛ تم منع الصفقة بدلاً من تجاوز المخاطرة."
+        reason_ar = block_reason
+        risk_pct = 0.0
+        risk_usd = 0.0
+        conviction = "blocked"
 
     return {
-        "allocatedCapitalUsd": round(cap, 2),
-        "riskPct": final_risk_pct,
+        "allocatedCapitalUsd": round(cap, 2) if math.isfinite(cap) else 0.0,
+        "riskPct": risk_pct,
         "riskUsd": risk_usd,
-        "estimatedLots": est_lots,
-        "slDistPrice": round(sl_eff, 2),
+        "estimatedLots": round(est_lots, 2),
+        "slDistPrice": round(sl_eff, 2) if math.isfinite(sl_eff) else 0.0,
         "conviction": conviction,
         "kellyRawPct": round(kelly_raw * 100.0, 2),
         "maxDailyLossR": 3.0,
         "maxDailyLossUsd": round(risk_usd * 3.0, 2),
-        "drawdownPct": round(current_drawdown_pct, 2),
-        "reasonAr": reason_ar,
+        "drawdownPct": round(dd, 2) if math.isfinite(dd) else 0.0,
+        "reasonAr": reason_ar or block_reason or "تم منع التداول لعدم اكتمال شروط المخاطرة.",
+        "tradeAllowed": bool(risk_pct > 0 and est_lots > 0 and not block_reason),
+        "blockReasonAr": block_reason,
     }
