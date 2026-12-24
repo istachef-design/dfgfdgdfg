@@ -50,3 +50,16 @@ The EA must independently enforce the following safeguards:
 The repository currently contains the Python brain and HTTP bridge endpoints, but no MetaTrader `.mq5` Expert Advisor source file. Therefore the Python-side lock is implemented, but the EA's order placement, close/modify operations, idempotency, broker-specific volume calculation, and handling of `executionAllowed` cannot yet be verified from this repository.
 
 Do not enable live trading until the exact EA source used by the terminal has been added and reviewed, and the full flow has passed Strategy Tester and demo-account tests. The first live rollout should use the smallest broker-allowed size and a separately limited allocation.
+
+## EA review findings (uploaded v5.00 source)
+
+The supplied `XAUUSD_AI_Bridge.mq5` already contains order entry, ticket-scoped close/modify operations, broker SL/TP placement, profit-lock/trailing logic, heartbeat telemetry, and closed-deal reporting.
+
+A reviewed v5.10 working copy adds:
+- explicit terminal-side live-account switches and acknowledgement, disabled by default;
+- a fail-closed requirement for the server's `executionAllowed=true` response;
+- local lot recalculation capped by the terminal's risk budget;
+- volume rounding down, rejecting trades when the minimum broker volume would exceed the calculated risk;
+- trade-result retcode validation before reporting an order as accepted.
+
+This reviewed copy still requires compilation in MetaEditor, Strategy Tester runs, and demo-account verification. It is not approved for live use merely because the source edits are present.
